@@ -1,0 +1,38 @@
+{
+  "model": {
+    "method": "ccg",
+    "backbone": "roberta-base",
+    "pooling": "mean",
+    "loss": "bce",
+    "n_players": 5,
+    "sem_input": "parents",
+    "sem_hidden": 256,
+    "sem_fit_weight": 1.0,
+    "gamma_ideal": 0.5,
+    "eta_rare": 1.5,
+    "lambda_selfloop": 0.1,
+    "edge_topk": 3,
+    "edge_warmup_epochs": 5,
+    "beta_start": 1.0,
+    "beta_end": 0.2,
+    "gamma_r_start": 0.2,
+    "gamma_r_end": 1.0,
+    "n_aug_views": 3,
+    "contrastive_weight": 0.01,
+    "alpha_power": 0.25
+  },
+  "data": {
+    "max_seq_length": 256
+  },
+  "train": {
+    "batch_size": 16,
+    "lr_encoder": 2e-5,
+    "lr_other": 1e-4,
+    "lr_graph": 0.01,
+    "weight_decay": 0.01,
+    "max_epochs": 30,
+    "patience": 5,
+    "select_metric": "macro_f1",
+    "grad_clip": 1.0
+  }
+}

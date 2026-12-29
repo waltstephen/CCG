@@ -1,0 +1,391 @@
+diff -u a/generate_lda.py b/generate_lda.py
+--- a/generate_lda.py
++++ b/generate_lda.py
+@@ -50,7 +50,8 @@
+ 
+ 	vectorizer = CountVectorizer(stop_words='english',max_df=0.98)
+ 	vector = vectorizer.fit_transform(doc_list)
+-	feature_names = vectorizer.get_feature_names()
++	# CCG: compat - get_feature_names was removed in scikit-learn 1.2 (get_feature_names_out: same names/order)
++	feature_names = vectorizer.get_feature_names_out() if hasattr(vectorizer, 'get_feature_names_out') else vectorizer.get_feature_names()
+ 	lda = LatentDirichletAllocation(n_components=args.topics,learning_method='online',learning_offset=50.,random_state=0).fit(vector)
+ 
+ 	keywords_dic = display_topics(lda, feature_names, args.topn)
+diff -u a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -39,6 +39,24 @@
+         return x
+ 
+ 
++# CCG: multi-label - analog of the official CrossEntropyLoss(weight=w). PyTorch's weighted CE is the weighted
++# mean of the per-document losses, sum_i w[y_i] * loss_i / sum_i w[y_i]; here loss_i is the document's sigmoid
++# binary cross-entropy (mean over labels) and the document weight is the mean of w over its labels (1 without
++# labels), i.e. exactly the official weighting on single-label documents. (Putting w on BCE's per-label terms instead
++# multiplies the negative terms of the rare labels, whose official weights are the largest, by the same factor.)
++class DocumentWeightedBCEWithLogitsLoss(nn.Module):
++    def __init__(self, weight):
++        super(DocumentWeightedBCEWithLogitsLoss, self).__init__()
++        self.register_buffer('weight', weight)
++
++    def forward(self, scores, targets):
++        n_labels = targets.sum(1)
++        doc_weight = torch.where(n_labels > 0, (targets * self.weight).sum(1) / n_labels.clamp(min=1),
++                                 torch.ones_like(n_labels))
++        loss = F.binary_cross_entropy_with_logits(scores, targets, reduction='none').mean(1)
++        return (doc_weight * loss).sum() / doc_weight.sum()
++
++
+ class DocumentGraph(Module):
+     def __init__(self, opt, pre_trained_weight, class_weights, n_node, n_categories):
+         super(DocumentGraph, self).__init__()
+@@ -68,7 +86,13 @@
+         self.hgnn = HGNN_ATT(self.initial_feature, self.initial_feature, self.hidden_size, dropout = self.dropout)
+ 
+         self.class_weights = class_weights
+-        self.loss_function = nn.CrossEntropyLoss(weight = trans_to_cuda(torch.Tensor(self.class_weights).float()))
++        # CCG: multi-label - sigmoid outputs + binary cross-entropy weighted per document with the official
++        # 'balanced' class weights (DocumentWeightedBCEWithLogitsLoss above); single-label data keeps the official
++        # weighted CrossEntropyLoss
++        if getattr(opt, 'ccg_multilabel', False):
++            self.loss_function = DocumentWeightedBCEWithLogitsLoss(trans_to_cuda(torch.Tensor(self.class_weights).float()))
++        else:
++            self.loss_function = nn.CrossEntropyLoss(weight = trans_to_cuda(torch.Tensor(self.class_weights).float()))
+         self.optimizer = torch.optim.Adam(self.parameters(), lr=opt.lr, weight_decay=opt.l2)
+         self.scheduler = torch.optim.lr_scheduler.StepLR(self.optimizer, step_size=opt.lr_dc_step, gamma=opt.lr_dc)
+         
+@@ -83,7 +107,9 @@
+     def compute_scores(self, inputs, node_masks):
+         
+         hidden = inputs * node_masks.view(node_masks.shape[0], -1, 1).float()
+-        b = torch.sum(hidden * node_masks.view(node_masks.shape[0], -1, 1).float(),-2)/torch.sum(node_masks,-1).repeat(hidden.shape[2],1).transpose(0,1)          
++        # CCG: compat - a document left without any word by the official cleaning (possible for short texts)
++        # gave 0/0 = NaN here, which poisons training; its mean over zero nodes is 0 instead (no-op for all others)
++        b = torch.sum(hidden * node_masks.view(node_masks.shape[0], -1, 1).float(),-2)/torch.sum(node_masks,-1).clamp(min=1).repeat(hidden.shape[2],1).transpose(0,1)          
+         b = self.layer_normH(b)           
+         b = self.prediction_transform(b)
+ 
+@@ -125,30 +151,44 @@
+         alias_inputs, HT, items, targets, node_masks = train_data.get_slice(i)
+         model.optimizer.zero_grad()
+         targets, scores = forward(model, alias_inputs, HT, items, targets, node_masks)    
+-        targets = trans_to_cuda(torch.Tensor(targets).long())
++        # CCG: multi-label - multi-hot float targets for BCEWithLogitsLoss (single-label: official class indices)
++        if getattr(opt, 'ccg_multilabel', False):
++            targets = trans_to_cuda(torch.Tensor(targets).float())
++        else:
++            targets = trans_to_cuda(torch.Tensor(targets).long())
+         loss = model.loss_function(scores, targets)
+         loss.backward()
+         model.optimizer.step()
+         total_loss += loss
+ 
+     print('\tLoss:\t%.4f' % (total_loss))
++    return float(total_loss)  # CCG: I/O - logged in train_log.jsonl
+ 
+ 
+ 
++@torch.no_grad()  # CCG: memory - no autograd graph during evaluation (math unchanged)
+ def test_model(model, test_data, opt, verbose=True):
+     model.eval()
+ 
+     test_pred = []
+     test_labels = []
++    test_scores = []  # CCG: I/O - scores of every document in input order (generate_batch without shuffle)
+     slices = test_data.generate_batch(10, False)
+     for step in tqdm(range(len(slices)), total=len(slices), ncols=70, leave=False, unit='b'):
+         i = slices[step]
+         alias_inputs, HT, items, targets, node_masks = test_data.get_slice(i)
+         targets, scores = forward(model, alias_inputs, HT, items, targets, node_masks)
++        test_scores.append(trans_to_cpu(scores).detach().numpy())  # CCG: I/O
+         pre_indices = scores.topk(1)[1]
+         test_labels += list(targets)
+         test_pred += list(trans_to_cpu(pre_indices).detach().numpy())
+ 
++    test_scores = np.concatenate(test_scores)  # CCG: I/O
++    if getattr(opt, 'ccg_multilabel', False):
++        # CCG: multi-label - exact-match accuracy of the p >= 0.5 (logit >= 0) decisions; the official report
++        # below expects one class index per document
++        acc = metrics.accuracy_score(np.asarray(test_labels).astype(int), (test_scores >= 0).astype(int))
++        return None, acc, test_scores
+     details = metrics.classification_report(test_labels, test_pred, digits=4)
+     acc = metrics.accuracy_score(test_labels, test_pred)
+ 
+@@ -160,4 +200,4 @@
+         print("Micro average Test Precision, Recall and F1-Score...")
+         print(metrics.precision_recall_fscore_support(test_labels, test_pred, average='micro'))
+ 
+-    return details,acc
+\ No newline at end of file
++    return details,acc,test_scores  # CCG: I/O - also the scores (logits)
+\ No newline at end of file
+diff -u a/preprocess.py b/preprocess.py
+--- a/preprocess.py
++++ b/preprocess.py
+@@ -13,7 +13,8 @@
+ from sklearn.utils import class_weight
+ 
+ 
+-def read_file(dataset, LDA=True):
++def read_file(dataset, LDA=True, label_names=None, single_label=True):
++	# CCG: I/O + multi-label - label_names fixes the label index order to ours; single_label=False -> multi-hot targets
+ 	
+ 	doc_content_list = []
+ 	doc_sentence_list = []
+@@ -30,8 +31,12 @@
+ 	max_num_sentence = show_statisctic(doc_content_list)
+ 
+ 	doc_train_list_original = []
++	doc_val_list_original = []  # CCG: protocol - our validation split (official: random 10 % of train in run.py)
+ 	doc_test_list_original = []
+ 	labels_dic = {}
++	# CCG: I/O - label index = position in our meta label order (official: order of first appearance in the file)
++	if label_names is not None:
++		labels_dic = {name: k for k, name in enumerate(label_names)}
+ 	label_count = Counter()
+ 
+ 
+@@ -40,17 +45,25 @@
+ 	lines = f.readlines()
+ 	for line in lines:
+ 	    temp = line.strip().split("\t")
++	    # CCG: multi-label - fields 2.. carry all labels of the document (official: one label in field 2)
++	    doc_labels = temp[2:]
+ 	    if temp[1].find('test') != -1:
+-	        doc_test_list_original.append((doc_content_list[i],temp[2]))
++	        doc_test_list_original.append((doc_content_list[i],doc_labels))
+ 	    elif temp[1].find('train') != -1:
+-	        doc_train_list_original.append((doc_content_list[i],temp[2]))
+-	    if not temp[2] in labels_dic:
+-	    	labels_dic[temp[2]] = len(labels_dic)
+-	    label_count[temp[2]] += 1
++	        doc_train_list_original.append((doc_content_list[i],doc_labels))
++	    elif temp[1].find('val') != -1:  # CCG: protocol - our validation split
++	        doc_val_list_original.append((doc_content_list[i],doc_labels))
++	    for label in doc_labels:
++	        if not label in labels_dic:
++	            labels_dic[label] = len(labels_dic)
++	        label_count[label] += 1
+ 	    i += 1
+ 
+ 	f.close()
+ 	print(label_count)
++	# CCG: I/O - one labels line per corpus line, and no label outside our label set
++	assert i == len(doc_content_list), (i, len(doc_content_list))
++	assert label_names is None or list(labels_dic) == list(label_names), 'unknown label in the labels file'
+ 
+ 
+ 	word_freq = Counter()
+@@ -72,8 +85,19 @@
+ 	print('Total_number_of_categories: ' + str(len(labels_dic)))
+ 
+ 	doc_train_list = []
++	doc_val_list = []  # CCG: protocol - our validation split
+ 	doc_test_list = []
+ 
++	# CCG: multi-label - target = multi-hot vector in our label order; single-label keeps the class index
++	def to_target(doc_labels):
++		if single_label:
++			assert len(doc_labels) == 1, doc_labels
++			return labels_dic[doc_labels[0]]
++		y = np.zeros(len(labels_dic), dtype=np.float32)
++		for label in doc_labels:
++			y[labels_dic[label]] = 1.0
++		return y
++
+ 	for doc,label in doc_train_list_original:
+ 		temp_doc = []
+ 		for sentence in doc:
+@@ -81,7 +105,17 @@
+ 			for word in sentence:
+ 				temp.append(vocab_dic[word])
+ 			temp_doc.append(temp)
+-		doc_train_list.append((temp_doc,labels_dic[label]))
++		doc_train_list.append((temp_doc,to_target(label)))  # CCG: multi-label (official: labels_dic[label])
++
++	# CCG: protocol - our validation split, same word-id mapping as train/test
++	for doc,label in doc_val_list_original:
++		temp_doc = []
++		for sentence in doc:
++			temp = []
++			for word in sentence:
++				temp.append(vocab_dic[word])
++			temp_doc.append(temp)
++		doc_val_list.append((temp_doc,to_target(label)))
+ 
+ 	for doc,label in doc_test_list_original:
+ 		temp_doc = []
+@@ -90,7 +124,7 @@
+ 			for word in sentence:
+ 				temp.append(vocab_dic[word])
+ 			temp_doc.append(temp)
+-		doc_test_list.append((temp_doc,labels_dic[label]))
++		doc_test_list.append((temp_doc,to_target(label)))  # CCG: multi-label (official: labels_dic[label])
+ 
+ 	keywords_dic = {}
+ 	if LDA:
+@@ -102,9 +136,21 @@
+ 
+ 	train_set_y = [j for i,j in doc_train_list]
+ 	
+-	class_weights = class_weight.compute_class_weight('balanced',np.unique(train_set_y),train_set_y)
++	# CCG: compat - keyword arguments (scikit-learn >= 1.0 rejects positional ones). Classes absent from our train
++	# split keep weight 1 (official: a vector shorter than the class count -> crash; the weight of a class without
++	# training documents never enters the loss, single- or multi-label).
++	# CCG: multi-label - the same 'balanced' formula n / (n_classes * count_c), computed over the multiset of train
++	# label occurrences; model.py weights each document's loss with the mean weight of its labels.
++	if single_label:
++		train_occ = np.asarray(train_set_y)
++	else:
++		train_occ = np.concatenate([np.flatnonzero(y) for y in train_set_y])
++	present = np.unique(train_occ)
++	class_weights = np.ones(len(labels_dic))
++	class_weights[present] = class_weight.compute_class_weight('balanced', classes=present, y=train_occ)
+ 
+-	return doc_content_list, doc_train_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights
++	# CCG: protocol - also returns our validation split
++	return doc_content_list, doc_train_list, doc_val_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights
+ 
+ 
+ def loadGloveModel(gloveFile, vocab_dic, matrix_len):
+diff -u a/run.py b/run.py
+--- a/run.py
++++ b/run.py
+@@ -9,6 +9,12 @@
+ import random
+ import warnings
+ import os
++import sys
++import copy
++
++# CCG: I/O - shared dataset / selection helpers (baselines/common.py)
++sys.path.insert(0, os.environ['GNN_COMMON_DIR'])
++from common import Dataset, Selector, scores_to_probs
+ 
+ warnings.filterwarnings('ignore') 
+ 
+@@ -28,6 +34,12 @@
+ parser.add_argument('--rand', type=int, default=1234, help='rand_seed')
+ parser.add_argument('--normalization', action='store_true', help='add a normalization layer to the end')
+ parser.add_argument('--use_LDA', action='store_true', help='use LDA to construct semantic hyperedge')
++# CCG: I/O / protocol - our dataset (splits, label order), the run directory, document caps, one-time pre-processing
++parser.add_argument('--ccg_data_dir', required=True, help='our prepared dataset directory')
++parser.add_argument('--ccg_out_dir', default='', help='run directory (val/test probabilities, selection.json)')
++parser.add_argument('--ccg_max_docs', type=int, default=0, help='first N documents per split (code-path checks only)')
++parser.add_argument('--ccg_prep_only', action='store_true', help='run read_file once, cache its output and exit')
++parser.add_argument('--ccg_test_idx', default='', help='common.Dataset test_idx: file of 0-based test rows to keep, one per line (RCV1 test subset)')
+ 
+ 
+ 
+@@ -43,8 +55,35 @@
+ 
+ 
+ 
++OFFICIAL_SELECTION = ('none: run.py trains a fixed --epoch 10 epochs and prints validation (random 10% of train) and '
++                      'test accuracy after every epoch; no checkpoint selection, no early stopping')
++
++
+ def main():
+-	doc_content_list, doc_train_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights = read_file(args.dataset, args.use_LDA)
++	# CCG: I/O - our dataset gives the label order and the validation labels of the selection. read_file is
++	# deterministic (PYTHONHASHSEED=0 fixes its vocabulary order) and runs once per dataset (--ccg_prep_only, cached)
++	ds = Dataset(args.ccg_data_dir, max_docs=args.ccg_max_docs, test_idx=args.ccg_test_idx or None)
++	args.ccg_multilabel = not ds.single_label
++	cache = 'data/' + args.dataset + ('_LDA' if args.use_LDA else '') + '_ccg_read_file.pkl'
++	if os.path.exists(cache):
++		with open(cache, 'rb') as fh:
++			doc_train_list, doc_val_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights = pickle.load(fh)
++	else:
++		doc_content_list, doc_train_list, doc_val_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights = read_file(args.dataset, args.use_LDA, ds.label_names, ds.single_label)
++		with open(cache + '.tmp', 'wb') as fh:
++			pickle.dump((doc_train_list, doc_val_list, doc_test_list, vocab_dic, labels_dic, max_num_sentence, keywords_dic, class_weights), fh, protocol=4)
++		os.replace(cache + '.tmp', cache)
++	sizes = [len(doc_train_list), len(doc_val_list), len(doc_test_list)]
++	assert sizes == [len(ds.splits[s]) for s in ('train', 'validation', 'test')], sizes
++	assert list(labels_dic) == ds.label_names
++	Y_val = ds.Y('validation')
++	assert np.array_equal(np.asarray([y for _, y in doc_val_list]), Y_val.argmax(1) if ds.single_label else Y_val)
++	n_empty = [sum(1 for doc, _ in docs if sum(len(s) for s in doc) == 0) for docs in (doc_train_list, doc_val_list, doc_test_list)]
++	print('CCG: documents (train/val/test)', sizes, 'without any word after the official cleaning', n_empty,
++	      '| vocabulary', len(vocab_dic), '| LDA keywords in vocabulary', len(keywords_dic),
++	      '| class weights min %.4f max %.4f' % (np.min(class_weights), np.max(class_weights)), flush=True)
++	if args.ccg_prep_only:
++		return
+ 
+ 	pre_trained_weight = []
+ 	if args.dataset == 'mr':
+@@ -54,7 +93,10 @@
+ 			return 
+ 		pre_trained_weight = loadGloveModel(gloveFile, vocab_dic, len(vocab_dic)+1)
+ 	
+-	train_data, valid_data = split_validation(doc_train_list, args.valid_portion, SEED)
++	# CCG: protocol - train on all of our train split, validate on our validation split (official:
++	# split_validation(doc_train_list, args.valid_portion, SEED), a random 10 % of train as validation)
++	train_data = split_validation(doc_train_list, 0.0, SEED)
++	valid_data = split_validation(doc_val_list, 0.0, SEED)
+ 	test_data = split_validation(doc_test_list, 0.0, SEED)
+ 
+ 	num_categories = len(labels_dic)
+@@ -66,15 +108,32 @@
+ 
+ 	model = trans_to_cuda(DocumentGraph(args, pre_trained_weight, class_weights, len(vocab_dic)+1, len(labels_dic)))
+ 	
++	# CCG: protocol - the official fixed number of epochs, each followed by a validation evaluation; our
++	# Selector keeps the epoch with the best validation macro-F1, whose weights are kept and scored on the test set
++	# once after training (official: validation and test accuracy printed after every epoch, no selection)
++	selector = Selector(args.ccg_out_dir, Y_val, ds.single_label, OFFICIAL_SELECTION, len(doc_test_list),
++	                    extra={'hyper_parameters': {k: getattr(args, k) for k in (
++	                        'batchSize', 'hiddenSize', 'initialFeatureSize', 'epoch', 'lr', 'dropout', 'lr_dc',
++	                        'lr_dc_step', 'l2', 'rand', 'normalization', 'use_LDA')},
++	                        'loss': 'sigmoid BCE, document weight = mean balanced class weight of its labels' if args.ccg_multilabel else
++	                        'CrossEntropyLoss(weight=balanced)', 'test_subset': ds.test_subset})
++	best_state = None
+ 	for epoch in range(args.epoch):
+ 		print('-------------------------------------------------------')
+ 		print('epoch: ', epoch)
+ 		
+-		train_model(model, train_data, args)
++		train_loss = train_model(model, train_data, args)
+ 
+-		valid_detail, valid_acc = test_model(model, valid_data, args, False)
+-		detail, acc = test_model(model, test_data, args, False)
+-		print('Validation Accuracy:\t%.4f, Test Accuracy:\t%.4f'% (valid_acc,acc))
++		valid_detail, valid_acc, valid_scores = test_model(model, valid_data, args, False)
++		print('Validation Accuracy:\t%.4f'% (valid_acc))
++		if selector.update(epoch + 1, scores_to_probs(valid_scores, ds.single_label), None,
++		                   val_acc=float(valid_acc), train_loss=train_loss, lr=model.optimizer.param_groups[0]['lr']):
++			best_state = copy.deepcopy(model.state_dict())
++	model.load_state_dict(best_state)
++	selector.set_test(scores_to_probs(test_model(model, test_data, args, False)[2], ds.single_label))
++	# CCG: I/O - selected probabilities + selection.json (test metrics: score.py)
++	selector.finish(epochs_run=args.epoch)
++	print('Best epoch (validation macro-F1):', selector.best_epoch)
+ 		
+ 		
+ 
+diff -u a/utils.py b/utils.py
+--- a/utils.py
++++ b/utils.py
+@@ -6,7 +6,8 @@
+ import nltk
+ from nltk.wsd import lesk
+ from nltk.corpus import wordnet as wn
+-from scipy.sparse.linalg.eigen.arpack import eigsh
++# CCG: compat - scipy.sparse.linalg.eigen.arpack was removed in recent SciPy; same function, public path (unused)
++from scipy.sparse.linalg import eigsh
+ import sys
+ import re
+ import collections
+@@ -151,7 +152,11 @@
+ class Data():
+     def __init__(self, data, max_num_sentence, keywords_dic, num_categories, LDA = False):
+         inputs = data[0]
+-        self.inputs = np.asarray(inputs) 
++        # CCG: compat - NumPy >= 1.24 rejects np.asarray on ragged nested lists; build the same 1-D object
++        # array of per-document sentence lists that older NumPy produced (indexing/iteration unchanged)
++        self.inputs = np.empty(len(inputs), dtype=object)
++        for k in range(len(inputs)):
++            self.inputs[k] = inputs[k]
+         self.targets = np.asarray(data[1])
+         self.length = len(inputs)
+         self.keywords = keywords_dic

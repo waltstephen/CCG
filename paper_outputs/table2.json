@@ -1,0 +1,59 @@
+{
+ "table": "ablation, DBpedia-LT, test, seed 1",
+ "rows": [
+  {
+   "name": "CCG (full)",
+   "run": "dbpedia_lt/ccg/s1",
+   "label": [
+    "CCG (full)"
+   ],
+   "map": 95.48835173719085,
+   "rare_f1@20": 92.70187167129751
+  },
+  {
+   "name": "w/o CGM",
+   "run": "dbpedia_lt/ablation/wo_cgm/s1",
+   "label": [
+    "w/o CGM"
+   ],
+   "map": 95.02662884394562,
+   "rare_f1@20": 92.0968162399173
+  },
+  {
+   "name": "w/o CCR",
+   "run": "dbpedia_lt/ablation/wo_ccr/s1",
+   "label": [
+    "w/o CCR"
+   ],
+   "map": 95.48604079609416,
+   "rare_f1@20": 91.59907123980508
+  },
+  {
+   "name": "w/o CIL",
+   "run": "dbpedia_lt/ablation/wo_cil/s1",
+   "label": [
+    "w/o CIL"
+   ],
+   "map": 95.08646950690893,
+   "rare_f1@20": 88.9052379227133
+  },
+  {
+   "name": "w/o MPD",
+   "run": "dbpedia_lt/ablation/wo_mpd/s1",
+   "label": [
+    "w/o MPD"
+   ],
+   "map": 95.63684338977755,
+   "rare_f1@20": 89.51604740692586
+  },
+  {
+   "name": "w/o RLE",
+   "run": "dbpedia_lt/ablation/wo_rle/s1",
+   "label": [
+    "w/o RLE"
+   ],
+   "map": 95.93399001664568,
+   "rare_f1@20": 91.49922385448347
+  }
+ ]
+}

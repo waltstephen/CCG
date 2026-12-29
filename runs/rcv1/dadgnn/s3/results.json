@@ -1,0 +1,93 @@
+{
+  "dataset": "rcv1",
+  "method": "dadgnn",
+  "setting": "default",
+  "seed": 3,
+  "val": {
+    "map": 57.710780765471526,
+    "micro_f1": 77.20178022942393,
+    "macro_f1": 57.76313002614387,
+    "rare_f1@20": 37.00649350649351,
+    "rare_f1@30": 36.855586868374594,
+    "rare_f1@40": 38.656925401307575,
+    "rare_f1@50": 43.065378512084685
+  },
+  "test": {
+    "map": 39.30076730439732,
+    "micro_f1": 71.44507631676915,
+    "macro_f1": 41.96842804139678,
+    "rare_f1@20": 11.82775767089644,
+    "rare_f1@30": 15.906459280302073,
+    "rare_f1@40": 19.57533551620754,
+    "rare_f1@50": 23.15530115831751
+  },
+  "test_full": {
+    "map": 38.9876655579001,
+    "micro_f1": 71.48823160105414,
+    "macro_f1": 41.73202833804439,
+    "rare_f1@20": 10.433869784128017,
+    "rare_f1@30": 14.804220873355742,
+    "rare_f1@40": 18.74256552166832,
+    "rare_f1@50": 22.41058537547848
+  },
+  "best_epoch": 8500,
+  "epochs_run": null,
+  "train_seconds": 11103.3,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "test-set accuracy (strict >) every NUM_ITER_EVAL=100 training iterations; early stop once epoch - last_best_epoch >= EARLY_STOP_EPOCH=10 (checked at evaluations); 100 epochs max",
+    "hyper_parameters": {
+      "ngram": 4,
+      "name": "model",
+      "bar": 0,
+      "wd": 1e-06,
+      "dropout": 0.5,
+      "num_hidden": 64,
+      "num_layers": 5,
+      "num_heads": 2,
+      "k": 5,
+      "alpha": 0.5,
+      "dataset": "ds",
+      "edges": 1,
+      "rand": 3,
+      "multilabel": 1,
+      "batch_size": 64,
+      "lr": 0.001,
+      "epochs": 100,
+      "max_length": 350,
+      "NUM_ITER_EVAL": 100,
+      "EARLY_STOP_EPOCH": 10
+    },
+    "best_epoch": 8500,
+    "best_val_macro_f1": 57.7681,
+    "evaluations": 118,
+    "train_seconds": 11103.3,
+    "iterations": 11800,
+    "last_epoch": 36,
+    "stopped_early": true
+  },
+  "official": {
+    "paper": "Liu et al., Deep Attention Diffusion Graph Neural Networks for Text Classification, EMNLP 2021",
+    "repo": "https://github.com/KEAML-JLU/DADGNN",
+    "commit": "b0360ffa4db65953c7ca276338b3aefc7713e7cd",
+    "files": [
+      "attention_diffusion.py",
+      "data_helper.py",
+      "model_pre.py",
+      "train_pre.py"
+    ]
+  },
+  "test_subset": "rcv1_test50k (full test also scored: test_full)",
+  "test_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  },
+  "model": "DADGNN"
+}

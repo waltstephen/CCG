@@ -1,0 +1,110 @@
+{
+  "dataset": "rcv1",
+  "method": "roberta",
+  "seed": 1,
+  "best_epoch": 22,
+  "epochs_run": 28,
+  "val": {
+    "map": 76.7237656579361,
+    "micro_f1": 84.24752102422492,
+    "macro_f1": 70.33395622487947,
+    "rare_f1@20": 50.48528105881047,
+    "rare_f1@30": 55.076005235447965,
+    "rare_f1@40": 57.532785884566074,
+    "rare_f1@50": 59.539976224857824
+  },
+  "test": {
+    "map": 62.755450235019275,
+    "micro_f1": 82.19847370046503,
+    "macro_f1": 61.32409340326169,
+    "rare_f1@20": 34.709029595089696,
+    "rare_f1@30": 40.67488324133793,
+    "rare_f1@40": 43.696101890650596,
+    "rare_f1@50": 46.545275232107485
+  },
+  "train_seconds": 3137.4,
+  "n_params": 124132709,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "config": {
+    "model": {
+      "method": "roberta",
+      "backbone": "roberta-base",
+      "pooling": "mean",
+      "dropout": 0.1,
+      "loss": "bce",
+      "n_players": 5,
+      "player_dim": 768,
+      "sem_hidden": 256,
+      "sem_init": 0.02,
+      "sem_input": "features",
+      "sem_fit_weight": 0.0,
+      "use_cgm": true,
+      "use_ccr": true,
+      "use_cil": true,
+      "use_rle": true,
+      "gamma_ideal": 0.5,
+      "eta_rare": 1.5,
+      "lambda_selfloop": 0.1,
+      "causal_weight": 1.0,
+      "edge_topk": 3,
+      "edge_percentile": 95.0,
+      "edge_warmup_epochs": 5,
+      "rare_fraction": 0.3,
+      "alpha_power": 0.25,
+      "reward_weight": 0.1,
+      "beta_start": 1.0,
+      "beta_end": 0.2,
+      "gamma_r_start": 0.2,
+      "gamma_r_end": 1.0,
+      "cf_ratio_min": 0.1,
+      "cf_ratio_max": 0.15,
+      "cf_low_saliency_pool": 0.5,
+      "n_aug_views": 3,
+      "contrastive_weight": 0.01,
+      "xenv_weight": 1.0,
+      "aux_player_weight": 1.0
+    },
+    "data": {
+      "dataset_dir": "data/rcv1",
+      "max_seq_length": 256
+    },
+    "train": {
+      "seed": 1,
+      "batch_size": 16,
+      "eval_batch_size": 64,
+      "lr_encoder": 2e-05,
+      "lr_other": 0.0001,
+      "lr_graph": 0.0,
+      "weight_decay": 0.01,
+      "max_epochs": 30,
+      "patience": 5,
+      "select_metric": "macro_f1",
+      "grad_clip": 1.0,
+      "warmup_ratio": 0.06,
+      "bf16": true,
+      "num_workers": 4,
+      "log_every": 50,
+      "checkpoint_minutes": 10.0,
+      "output_dir": "runs/rcv1/roberta/s1"
+    }
+  },
+  "graph": null,
+  "test_50k": {
+    "map": 62.90842402483862,
+    "micro_f1": 82.18499699914845,
+    "macro_f1": 61.233344498878715,
+    "rare_f1@20": 35.3669818116603,
+    "rare_f1@30": 41.32260799099862,
+    "rare_f1@40": 43.93282403673125,
+    "rare_f1@50": 46.55299301678872
+  },
+  "test_50k_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "dataset": "rcv1",
+  "method": "hypergat",
+  "setting": "default",
+  "seed": 1,
+  "val": {
+    "map": 69.81229024264434,
+    "micro_f1": 80.5936642554253,
+    "macro_f1": 59.281419339364795,
+    "rare_f1@20": 26.013888888888886,
+    "rare_f1@30": 32.980649352940375,
+    "rare_f1@40": 36.70700830547622,
+    "rare_f1@50": 41.837302181980874
+  },
+  "test": {
+    "map": 54.52965851344991,
+    "micro_f1": 78.01714110235342,
+    "macro_f1": 51.0834157425177,
+    "rare_f1@20": 12.900767236803182,
+    "rare_f1@30": 22.294607361338734,
+    "rare_f1@40": 27.107195577943926,
+    "rare_f1@50": 31.522308701511236
+  },
+  "best_epoch": 8,
+  "epochs_run": 10,
+  "train_seconds": 1055.8,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "none: run.py trains a fixed --epoch 10 epochs and prints validation (random 10% of train) and test accuracy after every epoch; no checkpoint selection, no early stopping",
+    "hyper_parameters": {
+      "batchSize": 8,
+      "hiddenSize": 100,
+      "initialFeatureSize": 300,
+      "epoch": 10,
+      "lr": 0.001,
+      "dropout": 0.3,
+      "lr_dc": 0.1,
+      "lr_dc_step": 3,
+      "l2": 1e-06,
+      "rand": 1,
+      "normalization": false,
+      "use_LDA": true
+    },
+    "loss": "sigmoid BCE, document weight = mean balanced class weight of its labels",
+    "test_subset": "rcv1_test50k",
+    "best_epoch": 8,
+    "best_val_macro_f1": 59.2814,
+    "evaluations": 10,
+    "train_seconds": 1055.8,
+    "epochs_run": 10
+  },
+  "official": {
+    "paper": "Ding et al., Be More with Less: Hypergraph Attention Networks for Inductive Text Classification, EMNLP 2020",
+    "repo": "https://github.com/kaize0409/HyperGAT_TextClassification",
+    "commit": "9af29b6837b95344bbc5a567e0673b41c616c88f",
+    "files": [
+      "generate_lda.py",
+      "layers.py",
+      "model.py",
+      "preprocess.py",
+      "run.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "rcv1_test50k (probabilities on the subset only)",
+  "test_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  },
+  "model": "HyperGAT"
+}

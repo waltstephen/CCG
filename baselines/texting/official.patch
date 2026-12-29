@@ -1,0 +1,522 @@
+diff -u a/build_graph.py b/build_graph.py
+--- a/build_graph.py
++++ b/build_graph.py
+@@ -14,8 +14,13 @@
+ datasets = ['mr', 'ohsumed', 'R8', 'R52', 'TREC', 'ag_news', 'WebKB', 'SST1', 'SST2']
+ 
+ dataset = sys.argv[1]
+-if dataset not in datasets:
+-    sys.exit("wrong dataset name")
++# CCG (I/O): our exported corpora have their own names; the dataset whitelist check is dropped
++
++# CCG (determinism): the only randomness left here are the OOV word vectors; they are fixed once per dataset
++# (the graphs are shared by all training seeds, as the official repo builds them once and trains several runs).
++# The adapter also sets PYTHONHASHSEED=0 so that list(word_set) has a stable order.
++random.seed(0)
++np.random.seed(0)
+ 
+ try:
+     window_size = int(sys.argv[2])
+@@ -48,6 +53,7 @@
+ # load document list
+ doc_name_list = []
+ doc_train_list = []
++doc_val_list = []  # CCG
+ doc_test_list = []
+ 
+ with open('data/' + dataset + '.txt', 'r') as f:
+@@ -59,6 +65,8 @@
+             doc_test_list.append(line.strip())
+         elif temp[1].find('train') != -1:
+             doc_train_list.append(line.strip())
++        elif temp[1] == 'val':  # CCG: our validation split
++            doc_val_list.append(line.strip())
+ 
+ 
+ # load raw text
+@@ -69,18 +77,12 @@
+         doc_content_list.append(line.strip())
+ 
+ 
+-# map and shuffle
+-train_ids = []
+-for train_name in doc_train_list:
+-    train_id = doc_name_list.index(train_name)
+-    train_ids.append(train_id)
+-random.shuffle(train_ids)
+-
+-test_ids = []
+-for test_name in doc_test_list:
+-    test_id = doc_name_list.index(test_name)
+-    test_ids.append(test_id)
+-random.shuffle(test_ids)
++# CCG (protocol): fixed split = our train docs, then OUR validation docs (official: a random 10 % of the
++# shuffled training list), then the test docs, each in file order (no shuffle), so rows map back to
++# train/validation/test.jsonl. A name -> index dict replaces the quadratic list.index() (same ids).
++name_to_id = {name: i for i, name in enumerate(doc_name_list)}
++train_ids = [name_to_id[name] for name in doc_train_list] + [name_to_id[name] for name in doc_val_list]
++test_ids = [name_to_id[name] for name in doc_test_list]
+ 
+ ids = train_ids + test_ids
+ 
+@@ -114,16 +116,20 @@
+ 
+ 
+ # build label list
+-label_set = set()
+-for doc_meta in shuffle_doc_name_list:
+-    temp = doc_meta.split('\t')
+-    label_set.add(temp[2])
+-label_list = list(label_set)
++# CCG (multi-label): label columns follow our meta order (data/<dataset>_labels.txt); the label field of
++# data/<dataset>.txt holds comma-separated label indices (one index on single-label data)
++with open('data/' + dataset + '_labels.txt', 'r') as f:
++    label_list = [l.rstrip('\n') for l in f.readlines() if l.strip()]
++
++# CCG (embedding table): one row per vocabulary word = GloVe vector or its OOV vector (the values the
++# official code copies into every document's feature list); documents store row ids instead of float lists
++emb_table = np.array([word_embeddings[v] if v in word_embeddings else oov[v] for v in vocab], dtype=np.float32)
+ 
+ 
+ # select 90% training set
++# CCG (protocol): validation = our validation docs (appended after the train docs above)
+ train_size = len(train_ids)
+-val_size = int(0.1 * train_size)
++val_size = len(doc_val_list)
+ real_train_size = train_size - val_size
+ test_size = len(test_ids)
+ 
+@@ -197,20 +203,21 @@
+             weight.append(word_pair_count[key] if weighted_graph else 1.)
+         adj = sp.csr_matrix((weight, (row, col)), shape=(doc_nodes, doc_nodes))
+     
+-        for k, v in sorted(doc_word_id_map.items(), key=lambda x: x[1]):
+-            features.append(word_embeddings[k] if k in word_embeddings else oov[k])
++        # CCG (memory): row ids into emb_table (same vectors, same node order) instead of 300 python floats per node
++        features = np.array([word_id_map[k] for k, v in sorted(doc_word_id_map.items(), key=lambda x: x[1])],
++                            dtype=np.int32)
+ 
+         x_adj.append(adj)
+         x_feature.append(features)
+ 
+     # one-hot labels
++    # CCG (multi-label): multi-hot over label_list (= one-hot on single-label data)
+     for i in range(start, end):
+         doc_meta = shuffle_doc_name_list[i]
+         temp = doc_meta.split('\t')
+-        label = temp[2]
+         one_hot = [0 for l in range(len(label_list))]
+-        label_index = label_list.index(label)
+-        one_hot[label_index] = 1
++        for label_index in temp[2].split(','):
++            one_hot[int(label_index)] = 1
+         y.append(one_hot)
+     y = np.array(y)
+     
+@@ -260,3 +267,6 @@
+ 
+ with open("data/ind.{}.ally".format(dataset), 'wb') as f:
+     pkl.dump(ally, f)
++
++# CCG (embedding table): rows referenced by the *_embed id arrays
++np.save("data/ind.{}.emb_table.npy".format(dataset), emb_table)
+diff -u a/metrics.py b/metrics.py
+--- a/metrics.py
++++ b/metrics.py
+@@ -7,6 +7,12 @@
+     return tf.reduce_mean(loss)
+ 
+ 
++def sigmoid_cross_entropy(preds, labels):
++    """CCG (multi-label): sigmoid binary cross-entropy, mean over documents and labels."""
++    loss = tf.nn.sigmoid_cross_entropy_with_logits(logits=preds, labels=labels)
++    return tf.reduce_mean(loss)
++
++
+ def accuracy(preds, labels):
+     """Accuracy with masking."""
+     correct_prediction = tf.equal(tf.argmax(preds, 1), tf.argmax(labels, 1))
+diff -u a/models.py b/models.py
+--- a/models.py
++++ b/models.py
+@@ -157,7 +157,11 @@
+                 self.loss += FLAGS.weight_decay * tf.nn.l2_loss(var)
+ 
+         # Cross entropy error
+-        self.loss += softmax_cross_entropy(self.outputs, self.placeholders['labels'])
++        # CCG (multi-label): sigmoid + binary cross-entropy on multi-label data; softmax CE otherwise (official)
++        if FLAGS.multilabel:
++            self.loss += sigmoid_cross_entropy(self.outputs, self.placeholders['labels'])
++        else:
++            self.loss += softmax_cross_entropy(self.outputs, self.placeholders['labels'])
+ 
+     def _accuracy(self):
+         self.accuracy = accuracy(self.outputs, self.placeholders['labels'])
+diff -u a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -1,6 +1,9 @@
+ from __future__ import division
+ from __future__ import print_function
+ 
++import os
++import random
++import sys
+ import time
+ import tensorflow as tf
+ from sklearn import metrics
+@@ -9,6 +12,10 @@
+ from utils import *
+ from models import GNN, MLP
+ 
++# CCG (I/O): validation-only checkpoint selection + probability files (baselines/common.py)
++sys.path.insert(0, os.environ['GNN_COMMON_DIR'])
++from common import Selector, scores_to_probs
++
+ # Set random seed
+ # seed = 123
+ # np.random.seed(seed)
+@@ -29,20 +36,33 @@
+ flags.DEFINE_float('weight_decay', 0, 'Weight for L2 loss on embedding matrix.') # 5e-4
+ flags.DEFINE_integer('early_stopping', -1, 'Tolerance for early stopping (# of epochs).')
+ flags.DEFINE_integer('max_degree', 3, 'Maximum Chebyshev polynomial degree.') # Not used
++# CCG flags
++flags.DEFINE_integer('seed', 1, 'CCG: random seed (the official seeding above is commented out).')
++flags.DEFINE_string('out_dir', '', 'CCG: run directory (probabilities, train_log.jsonl, selection.json).')
++flags.DEFINE_boolean('multilabel', False, 'CCG: sigmoid + binary cross-entropy head (multi-label data).')
++flags.DEFINE_integer('mb_nodes', 65536, 'CCG (memory): max padded nodes per micro-batch.')
++flags.DEFINE_integer('mb_support', 16777216, 'CCG (memory): max padded adjacency entries per micro-batch.')
++flags.DEFINE_float('gpu_fraction', 0.12, 'CCG (shared GPU): per-process GPU memory cap.')
++
++# CCG: seeds
++random.seed(FLAGS.seed)
++np.random.seed(FLAGS.seed)
++tf.set_random_seed(FLAGS.seed)
+ 
+ # Load data
+-train_adj, train_feature, train_y, val_adj, val_feature, val_y, test_adj, test_feature, test_y = load_data(FLAGS.dataset)
++train_adj, train_feature, train_y, val_adj, val_feature, val_y, test_adj, test_feature, test_y, emb_table = \
++    load_data(FLAGS.dataset)
+ 
+ 
+ # Some preprocessing
+ print('loading training set')
+-train_adj, train_mask = preprocess_adj(train_adj)
++train_adj, train_sizes = preprocess_adj(train_adj)
+ train_feature = preprocess_features(train_feature)
+ print('loading validation set')
+-val_adj, val_mask = preprocess_adj(val_adj)
++val_adj, val_sizes = preprocess_adj(val_adj)
+ val_feature = preprocess_features(val_feature)
+ print('loading test set')
+-test_adj, test_mask = preprocess_adj(test_adj)
++test_adj, test_sizes = preprocess_adj(test_adj)
+ test_feature = preprocess_features(test_feature)
+ 
+ 
+@@ -82,31 +102,58 @@
+ # Create model
+ model = model_func(placeholders, input_dim=FLAGS.input_dim, logging=True)
+ 
++# CCG (memory): one official mini-batch (batch_size documents, one Adam step on their mean loss) is fed as
++# micro-batches whose gradients are accumulated with weights n_micro / n_batch before the single Adam step: the
++# same update as the official full-batch step, with bounded GPU memory. (The Adam slots of model.opt_op are reused.)
++tvars = [v for v in tf.trainable_variables()]
++grads = tf.gradients(model.loss, tvars)
++pairs = [(g, v) for g, v in zip(grads, tvars) if g is not None]
++acc_weight = tf.placeholder(tf.float32, shape=())
++accum = [tf.Variable(tf.zeros(v.shape, dtype=v.dtype.base_dtype), trainable=False) for _, v in pairs]
++zero_accum = [a.assign(tf.zeros_like(a)) for a in accum]
++add_accum = [a.assign_add(acc_weight * g) for a, (g, _) in zip(accum, pairs)]
++apply_accum = model.optimizer.apply_gradients([(a, v) for a, (_, v) in zip(accum, pairs)])
++
+ # Initialize session
+-sess = tf.Session()
++# CCG (shared GPU): grow on demand under a hard per-process cap (official: tf.Session() takes the whole GPU)
++sess = tf.Session(config=tf.ConfigProto(gpu_options=tf.GPUOptions(
++    allow_growth=True, per_process_gpu_memory_fraction=FLAGS.gpu_fraction)))
+ 
+ # merged = tf.summary.merge_all()
+ # writer = tf.summary.FileWriter('logs/', sess.graph)
+ 
+ # Define model evaluation function
+-def evaluate(features, support, mask, labels, placeholders):
++# CCG (memory / I/O): evaluate in micro-batches (official: one feed with the whole split) and return the
++# logits in document order besides the mean loss and accuracy
++def evaluate(features, support, sizes, labels, placeholders):
+     t_test = time.time()
+-    feed_dict_val = construct_feed_dict(features, support, mask, labels, placeholders)
+-    outs_val = sess.run([model.loss, model.accuracy, model.embeddings, model.preds, model.labels], feed_dict=feed_dict_val)
+-    return outs_val[0], outs_val[1], (time.time() - t_test), outs_val[2], outs_val[3], outs_val[4]
++    logits = np.zeros(labels.shape, dtype=np.float32)
++    cost, acc = 0., 0.
++    for mb in micro_batches(range(len(labels)), sizes, FLAGS.mb_nodes, FLAGS.mb_support):
++        f, s, m = make_batch(support, features, emb_table, mb)
++        feed_dict_val = construct_feed_dict(f, s, m, labels[mb], placeholders)
++        outs_val = sess.run([model.loss, model.accuracy, model.outputs], feed_dict=feed_dict_val)
++        cost += outs_val[0] * len(mb)
++        acc += outs_val[1] * len(mb)
++        logits[mb] = outs_val[2]
++    return cost / len(labels), acc / len(labels), (time.time() - t_test), logits
+ 
+ 
+ # Init variables
+ sess.run(tf.global_variables_initializer())
+ 
+ cost_val = []
+-best_val = 0
+-best_epoch = 0
+-best_acc = 0
+-best_cost = 0
+-test_doc_embeddings = None
+-preds = None
+-labels = None
++# CCG (protocol): the official loop keeps the epoch with the best validation accuracy (>=) and reports test
++# there; here common.Selector keeps the best validation macro-F1 epoch and its validation / test probabilities
++# (test logits are only computed for a new best epoch; the official per-epoch test print is dropped).
++single_label = not FLAGS.multilabel
++selector = Selector(FLAGS.out_dir, val_y, single_label,
++                    official_selection="best validation accuracy (>=, ties -> later epoch) over all epochs; "
++                                       "early_stopping=-1 (off)",
++                    n_test=len(test_y),
++                    extra={"hyper_parameters": {k: getattr(FLAGS, k) for k in (
++                        'learning_rate', 'epochs', 'batch_size', 'input_dim', 'hidden', 'steps', 'dropout',
++                        'weight_decay', 'early_stopping', 'seed', 'multilabel')}})
+ 
+ print('train start...')
+ # Train model
+@@ -121,35 +168,34 @@
+     for start in range(0, len(train_y), FLAGS.batch_size):
+         end = start + FLAGS.batch_size
+         idx = indices[start:end]
+-        # Construct feed dictionary
+-        feed_dict = construct_feed_dict(train_feature[idx], train_adj[idx], train_mask[idx], train_y[idx], placeholders)
+-        feed_dict.update({placeholders['dropout']: FLAGS.dropout})
+-
+-        outs = sess.run([model.opt_op, model.loss, model.accuracy], feed_dict=feed_dict)
+-        train_loss += outs[1]*len(idx)
+-        train_acc += outs[2]*len(idx)
++        # CCG (memory): accumulate the micro-batch gradients of this mini-batch, then one Adam step
++        sess.run(zero_accum)
++        for mb in micro_batches(idx, train_sizes, FLAGS.mb_nodes, FLAGS.mb_support):
++            f, s, m = make_batch(train_adj, train_feature, emb_table, mb)
++            feed_dict = construct_feed_dict(f, s, m, train_y[mb], placeholders)
++            feed_dict.update({placeholders['dropout']: FLAGS.dropout, acc_weight: len(mb) / float(len(idx))})
++            outs = sess.run([add_accum, model.loss, model.accuracy], feed_dict=feed_dict)
++            train_loss += outs[1]*len(mb)
++            train_acc += outs[2]*len(mb)
++        sess.run(apply_accum)
+     train_loss /= len(train_y)
+     train_acc /= len(train_y)
+ 
+     # Validation
+-    val_cost, val_acc, val_duration, _, _, _ = evaluate(val_feature, val_adj, val_mask, val_y, placeholders)
++    val_cost, val_acc, val_duration, val_logits = evaluate(val_feature, val_adj, val_sizes, val_y, placeholders)
+     cost_val.append(val_cost)
+-    
+-    # Test
+-    test_cost, test_acc, test_duration, embeddings, pred, labels = evaluate(test_feature, test_adj, test_mask, test_y, placeholders)
+ 
+-    if val_acc >= best_val:
+-        best_val = val_acc
+-        best_epoch = epoch
+-        best_acc = test_acc
+-        best_cost = test_cost
+-        test_doc_embeddings = embeddings
+-        preds = pred
++    # CCG (protocol): selection on validation macro-F1; the weights of the best epoch are kept in memory and
++    # the test set is evaluated once with them after training (identical logits, one pass over large test sets)
++    if selector.update(epoch + 1, scores_to_probs(val_logits, single_label), None,
++                       train_loss=round(float(train_loss), 5), val_loss=round(float(val_cost), 5),
++                       val_acc=round(float(val_acc), 5)):
++        best_weights = sess.run(tvars)
+ 
+     # Print results
+     print("Epoch:", '%04d' % (epoch + 1), "train_loss=", "{:.5f}".format(train_loss),
+           "train_acc=", "{:.5f}".format(train_acc), "val_loss=", "{:.5f}".format(val_cost),
+-          "val_acc=", "{:.5f}".format(val_acc), "test_acc=", "{:.5f}".format(test_acc), 
++          "val_acc=", "{:.5f}".format(val_acc),
+           "time=", "{:.5f}".format(time.time() - t))
+ 
+     if FLAGS.early_stopping > 0 and epoch > FLAGS.early_stopping and cost_val[-1] > np.mean(cost_val[-(FLAGS.early_stopping+1):-1]):
+@@ -158,17 +204,13 @@
+ 
+ print("Optimization Finished!")
+ 
+-# Best results
+-print('Best epoch:', best_epoch)
+-print("Test set results:", "cost=", "{:.5f}".format(best_cost),
+-      "accuracy=", "{:.5f}".format(best_acc))
+-
+-print("Test Precision, Recall and F1-Score...")
+-print(metrics.classification_report(labels, preds, digits=4))
+-print("Macro average Test Precision, Recall and F1-Score...")
+-print(metrics.precision_recall_fscore_support(labels, preds, average='macro'))
+-print("Micro average Test Precision, Recall and F1-Score...")
+-print(metrics.precision_recall_fscore_support(labels, preds, average='micro'))
++# CCG (I/O): restore the selected epoch's weights, one test pass, probabilities + selection.json (test metrics
++# are computed by score.py)
++for v, w in zip(tvars, best_weights):
++    v.load(w, sess)
++selector.set_test(scores_to_probs(evaluate(test_feature, test_adj, test_sizes, test_y, placeholders)[3], single_label))
++selector.finish(epochs_run=epoch + 1)
++print('Best epoch (validation macro-F1):', selector.best_epoch)
+ 
+ '''
+ # For visualization
+diff -u a/utils.py b/utils.py
+--- a/utils.py
++++ b/utils.py
+@@ -54,42 +54,21 @@
+     # train_idx_ori = parse_index_file("data/{}.train.index".format(dataset_str))
+     # train_size = len(train_idx_ori)
+ 
+-    train_adj = []
+-    train_embed = []
+-    val_adj = []
+-    val_embed = []
+-    test_adj = []
+-    test_embed = []
+-    
+-    for i in range(len(y)):
+-        adj = x_adj[i].toarray()
+-        embed = np.array(x_embed[i])
+-        train_adj.append(adj)
+-        train_embed.append(embed)
+-
+-    for i in range(len(y), len(ally)): #train_size):
+-        adj = allx_adj[i].toarray()
+-        embed = np.array(allx_embed[i])
+-        val_adj.append(adj)
+-        val_embed.append(embed)
+-
+-    for i in range(len(ty)):
+-        adj = tx_adj[i].toarray()
+-        embed = np.array(tx_embed[i])
+-        test_adj.append(adj)
+-        test_embed.append(embed)
+-
+-    train_adj = np.array(train_adj)
+-    val_adj = np.array(val_adj)
+-    test_adj = np.array(test_adj)
+-    train_embed = np.array(train_embed)
+-    val_embed = np.array(val_embed)
+-    test_embed = np.array(test_embed)
++    # CCG (memory): documents stay unpadded (sparse adjacency + row ids into the embedding table); padding to
++    # the largest graph happens per micro-batch in make_batch() instead of once over the whole split. Masks make
++    # padded nodes inert, so the model sees exactly the official inputs.
++    emb_table = np.load("data/ind.{}.emb_table.npy".format(dataset_str))
++    train_adj = list(x_adj)
++    train_embed = list(x_embed)
++    val_adj = list(allx_adj[len(y):len(ally)])
++    val_embed = list(allx_embed[len(y):len(ally)])
++    test_adj = list(tx_adj)
++    test_embed = list(tx_embed)
+     train_y = np.array(y)
+     val_y = np.array(ally[len(y):len(ally)]) # train_size])
+     test_y = np.array(ty)
+ 
+-    return train_adj, train_embed, train_y, val_adj, val_embed, val_y, test_adj, test_embed, test_y
++    return train_adj, train_embed, train_y, val_adj, val_embed, val_y, test_adj, test_embed, test_y, emb_table
+ 
+ 
+ def sparse_to_tuple(sparse_mx):
+@@ -116,41 +95,64 @@
+ 
+ 
+ def preprocess_features(features):
+-    """Row-normalize feature matrix and convert to tuple representation"""
+-    max_length = max([len(f) for f in features])
+-    
+-    for i in tqdm(range(features.shape[0])):
+-        feature = np.array(features[i])
+-        pad = max_length - feature.shape[0] # padding for each epoch
+-        feature = np.pad(feature, ((0,pad),(0,0)), mode='constant')
+-        features[i] = feature
+-    
+-    return np.array(list(features))
++    """CCG (memory): features stay as per-document row ids; make_batch() pads them per micro-batch."""
++    return features
+ 
+ 
+ def normalize_adj(adj):
+     """Symmetrically normalize adjacency matrix."""
++    # CCG (memory): same formula on a scipy sparse matrix (sp.diags instead of np.diag)
++    if adj.shape[0] == 0:
++        return sp.csr_matrix(adj)
+     rowsum = np.array(adj.sum(1))
+     with np.errstate(divide='ignore'):
+         d_inv_sqrt = np.power(rowsum, -0.5).flatten()
+     d_inv_sqrt[np.isinf(d_inv_sqrt)] = 0.
+-    d_mat_inv_sqrt = np.diag(d_inv_sqrt)
+-    return adj.dot(d_mat_inv_sqrt).transpose().dot(d_mat_inv_sqrt)
++    d_mat_inv_sqrt = sp.diags(d_inv_sqrt)
++    return sp.csr_matrix(adj.dot(d_mat_inv_sqrt).transpose().dot(d_mat_inv_sqrt))
+ 
+ 
+ def preprocess_adj(adj):
+     """Preprocessing of adjacency matrix for simple GCN model and conversion to tuple representation."""
+-    max_length = max([a.shape[0] for a in adj])
+-    mask = np.zeros((adj.shape[0], max_length, 1)) # mask for padding
+-
+-    for i in tqdm(range(adj.shape[0])):
+-        adj_normalized = normalize_adj(adj[i]) # no self-loop
+-        pad = max_length - adj_normalized.shape[0] # padding for each epoch
+-        adj_normalized = np.pad(adj_normalized, ((0,pad),(0,pad)), mode='constant')
+-        mask[i,:adj[i].shape[0],:] = 1.
+-        adj[i] = adj_normalized
+-
+-    return np.array(list(adj)), mask # coo_to_tuple(sparse.COO(np.array(list(adj)))), mask
++    # CCG (memory): normalise each document graph, keep it sparse and unpadded (see make_batch)
++    adj = [normalize_adj(a) for a in tqdm(adj)] # no self-loop
++    sizes = np.array([a.shape[0] for a in adj])
++    return adj, sizes
++
++
++def make_batch(adj, embed, emb_table, idx):
++    """CCG (memory): support / features / mask of documents ``idx`` padded to the largest of them, exactly
++    as the official preprocess_adj / preprocess_features pad them (zeros, mask 1 on real nodes). A document left
++    empty by pre-processing gets one inert zero node so that the readout's 1/|V| stays finite."""
++    n = max(1, max(adj[i].shape[0] for i in idx))
++    support = np.zeros((len(idx), n, n), dtype=np.float32)
++    features = np.zeros((len(idx), n, emb_table.shape[1]), dtype=np.float32)
++    mask = np.zeros((len(idx), n, 1), dtype=np.float32)
++    for k, i in enumerate(idx):
++        m = adj[i].shape[0]
++        if m == 0:
++            mask[k, 0, 0] = 1.
++            continue
++        support[k, :m, :m] = adj[i].toarray()
++        features[k, :m] = emb_table[embed[i]]
++        mask[k, :m, 0] = 1.
++    return features, support, mask
++
++
++def micro_batches(idx, sizes, max_nodes, max_support):
++    """CCG (memory): split one official mini-batch into micro-batches (sorted by graph size) whose padded
++    tensors stay below max_nodes (b * n) and max_support (b * n * n) entries."""
++    idx = sorted(idx, key=lambda i: sizes[i])
++    out, cur = [], []
++    for i in idx:
++        n = max(1, sizes[i])  # sorted: n is the padded size if i joins cur
++        if cur and ((len(cur) + 1) * n > max_nodes or (len(cur) + 1) * n * n > max_support):
++            out.append(cur)
++            cur = []
++        cur.append(i)
++    if cur:
++        out.append(cur)
++    return out
+ 
+ 
+ def construct_feed_dict(features, support, mask, labels, placeholders):
+@@ -160,7 +162,9 @@
+     feed_dict.update({placeholders['features']: features})
+     feed_dict.update({placeholders['support']: support})
+     feed_dict.update({placeholders['mask']: mask})
+-    feed_dict.update({placeholders['num_features_nonzero']: features[1].shape})
++    # CCG (memory): features[1] fails for a one-document micro-batch; features.shape[1:] is the same value
++    # (only used by the sparse-input dropout, which TextING does not use)
++    feed_dict.update({placeholders['num_features_nonzero']: features.shape[1:]})
+     return feed_dict
+ 
+ 

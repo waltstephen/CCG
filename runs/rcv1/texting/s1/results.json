@@ -1,0 +1,86 @@
+{
+  "dataset": "rcv1",
+  "method": "texting",
+  "setting": "hidden128",
+  "seed": 1,
+  "val": {
+    "map": 52.10488550007112,
+    "micro_f1": 75.17922883162178,
+    "macro_f1": 43.04433229404096,
+    "rare_f1@20": 11.362781954887218,
+    "rare_f1@30": 12.07172846646531,
+    "rare_f1@40": 15.446264233415935,
+    "rare_f1@50": 18.409323326001207
+  },
+  "test": {
+    "map": 43.72787962344118,
+    "micro_f1": 74.52289584835685,
+    "macro_f1": 38.66541060902214,
+    "rare_f1@20": 5.9432831203931595,
+    "rare_f1@30": 8.600195130698902,
+    "rare_f1@40": 12.072318022042257,
+    "rare_f1@50": 14.68319771482337
+  },
+  "test_full": {
+    "map": 43.618405986226875,
+    "micro_f1": 74.62048093752503,
+    "macro_f1": 38.75624207800804,
+    "rare_f1@20": 6.018321906969231,
+    "rare_f1@30": 8.541713285819105,
+    "rare_f1@40": 12.023816258035492,
+    "rare_f1@50": 14.625554775263153
+  },
+  "best_epoch": 164,
+  "epochs_run": 200,
+  "train_seconds": 5459.7,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "best validation accuracy (>=, ties -> later epoch) over all epochs; early_stopping=-1 (off)",
+    "hyper_parameters": {
+      "learning_rate": 0.01,
+      "epochs": 200,
+      "batch_size": 4096,
+      "input_dim": 300,
+      "hidden": 128,
+      "steps": 2,
+      "dropout": 0.5,
+      "weight_decay": 0.0,
+      "early_stopping": -1,
+      "seed": 1,
+      "multilabel": true
+    },
+    "best_epoch": 164,
+    "best_val_macro_f1": 43.0463,
+    "evaluations": 200,
+    "train_seconds": 5459.7,
+    "epochs_run": 200
+  },
+  "official": {
+    "paper": "Zhang et al., Every Document Owns Its Structure: Inductive Text Classification via Graph Neural Networks, ACL 2020",
+    "repo": "https://github.com/CRIPAC-DIG/TextING",
+    "commit": "afbeca7b6e35606c0973c5619e7a21680213ef73",
+    "files": [
+      "build_graph.py",
+      "inits.py",
+      "layers.py",
+      "metrics.py",
+      "models.py",
+      "remove_words.py",
+      "train.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "rcv1_test50k (full test also scored: test_full)",
+  "test_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  },
+  "model": "TextING"
+}

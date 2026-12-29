@@ -1,0 +1,80 @@
+{
+  "dataset": "20ng",
+  "method": "dadgnn",
+  "setting": "default",
+  "seed": 2,
+  "val": {
+    "map": 93.13551576164087,
+    "micro_f1": 89.93766696349064,
+    "macro_f1": 89.81554999237946,
+    "rare_f1@20": 88.50294875607098,
+    "rare_f1@30": 88.34759605257607,
+    "rare_f1@40": 87.34957626228257,
+    "rare_f1@50": 86.19760972777478
+  },
+  "test": {
+    "map": 88.25126705385242,
+    "micro_f1": 82.72703133297928,
+    "macro_f1": 82.19901661447946,
+    "rare_f1@20": 71.68133875905562,
+    "rare_f1@30": 75.16324395989297,
+    "rare_f1@40": 76.69989092593525,
+    "rare_f1@50": 75.882513120886
+  },
+  "best_epoch": 5800,
+  "epochs_run": null,
+  "train_seconds": 4142.5,
+  "sizes": {
+    "train": 10191,
+    "validation": 1123,
+    "test": 7532
+  },
+  "num_labels": 20,
+  "single_label": true,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "test-set accuracy (strict >) every NUM_ITER_EVAL=100 training iterations; early stop once epoch - last_best_epoch >= EARLY_STOP_EPOCH=10 (checked at evaluations); 100 epochs max",
+    "hyper_parameters": {
+      "ngram": 4,
+      "name": "model",
+      "bar": 0,
+      "wd": 1e-06,
+      "dropout": 0.5,
+      "num_hidden": 64,
+      "num_layers": 5,
+      "num_heads": 2,
+      "k": 5,
+      "alpha": 0.5,
+      "dataset": "ds",
+      "edges": 1,
+      "rand": 2,
+      "multilabel": 0,
+      "batch_size": 64,
+      "lr": 0.001,
+      "epochs": 100,
+      "max_length": 350,
+      "NUM_ITER_EVAL": 100,
+      "EARLY_STOP_EPOCH": 10
+    },
+    "best_epoch": 5800,
+    "best_val_macro_f1": 89.8155,
+    "evaluations": 74,
+    "train_seconds": 4142.5,
+    "iterations": 7400,
+    "last_epoch": 46,
+    "stopped_early": true
+  },
+  "official": {
+    "paper": "Liu et al., Deep Attention Diffusion Graph Neural Networks for Text Classification, EMNLP 2021",
+    "repo": "https://github.com/KEAML-JLU/DADGNN",
+    "commit": "b0360ffa4db65953c7ca276338b3aefc7713e7cd",
+    "files": [
+      "attention_diffusion.py",
+      "data_helper.py",
+      "model_pre.py",
+      "train_pre.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "DADGNN"
+}

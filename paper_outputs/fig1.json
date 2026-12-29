@@ -1,0 +1,158 @@
+{
+ "run": "ohsumed_ml/ccg/s1",
+ "focus": "cardiovascular",
+ "nodes": [
+  {
+   "name": "cardiovascular diseases",
+   "train_count": 1125,
+   "player": 0
+  },
+  {
+   "name": "animal diseases",
+   "train_count": 83,
+   "player": 4
+  },
+  {
+   "name": "endocrine diseases",
+   "train_count": 172,
+   "player": 0
+  },
+  {
+   "name": "neonatal diseases and abnormalities",
+   "train_count": 180,
+   "player": 1
+  },
+  {
+   "name": "nutritional and metabolic diseases",
+   "train_count": 350,
+   "player": 0
+  },
+  {
+   "name": "pathological conditions, signs and symptoms",
+   "train_count": 1620,
+   "player": 2
+  },
+  {
+   "name": "eye diseases",
+   "train_count": 146,
+   "player": 4
+  },
+  {
+   "name": "virus diseases",
+   "train_count": 143,
+   "player": 3
+  },
+  {
+   "name": "hemic and lymphatic diseases",
+   "train_count": 194,
+   "player": 4
+  },
+  {
+   "name": "stomatognathic diseases",
+   "train_count": 90,
+   "player": 2
+  }
+ ],
+ "edges": [
+  {
+   "effect": "nutritional and metabolic diseases",
+   "cause": "endocrine diseases",
+   "w": 0.38031089305877686,
+   "ideal": 0.33196428418159485,
+   "active": true,
+   "same_player": true
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "neonatal diseases and abnormalities",
+   "w": 0.37214452028274536,
+   "ideal": 0.35949182510375977,
+   "active": true,
+   "same_player": false
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "animal diseases",
+   "w": 0.3577785789966583,
+   "ideal": 0.38860201835632324,
+   "active": true,
+   "same_player": false
+  },
+  {
+   "effect": "cardiovascular diseases",
+   "cause": "animal diseases",
+   "w": 0.33404770493507385,
+   "ideal": 0.32223793864250183,
+   "active": true,
+   "same_player": false
+  },
+  {
+   "effect": "cardiovascular diseases",
+   "cause": "endocrine diseases",
+   "w": 0.32374027371406555,
+   "ideal": 0.28471165895462036,
+   "active": true,
+   "same_player": true
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "stomatognathic diseases",
+   "w": 0.3179960250854492,
+   "ideal": 0.333237886428833,
+   "active": true,
+   "same_player": true
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "hemic and lymphatic diseases",
+   "w": 0.31316500902175903,
+   "ideal": 0.3542191684246063,
+   "active": true,
+   "same_player": false
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "eye diseases",
+   "w": 0.30856698751449585,
+   "ideal": 0.31618499755859375,
+   "active": true,
+   "same_player": false
+  },
+  {
+   "effect": "virus diseases",
+   "cause": "animal diseases",
+   "w": 0.2798179090023041,
+   "ideal": 0.29023438692092896,
+   "active": false,
+   "same_player": false
+  },
+  {
+   "effect": "pathological conditions, signs and symptoms",
+   "cause": "virus diseases",
+   "w": 0.2747003734111786,
+   "ideal": 0.32481399178504944,
+   "active": false,
+   "same_player": false
+  },
+  {
+   "effect": "endocrine diseases",
+   "cause": "animal diseases",
+   "w": 0.26597166061401367,
+   "ideal": 0.24035196006298065,
+   "active": false,
+   "same_player": false
+  },
+  {
+   "effect": "nutritional and metabolic diseases",
+   "cause": "animal diseases",
+   "w": 0.26147815585136414,
+   "ideal": 0.22126269340515137,
+   "active": false,
+   "same_player": false
+  }
+ ],
+ "n_labels": 23,
+ "n_active_edges": 70,
+ "drift_mean": 0.03160901367664337,
+ "drift_max": 0.3045467734336853
+}

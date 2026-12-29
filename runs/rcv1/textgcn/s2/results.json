@@ -1,0 +1,76 @@
+{
+  "dataset": "rcv1",
+  "method": "textgcn",
+  "setting": "hidden300",
+  "seed": 2,
+  "val": {
+    "map": 43.601205460212995,
+    "micro_f1": 70.66569129480614,
+    "macro_f1": 30.68343997065595,
+    "rare_f1@20": 1.25,
+    "rare_f1@30": 2.055555555555556,
+    "rare_f1@40": 5.144607843137254,
+    "rare_f1@50": 8.900998014821544
+  },
+  "test": {
+    "map": 32.1107901043438,
+    "micro_f1": 69.09758089477434,
+    "macro_f1": 23.838502882141974,
+    "rare_f1@20": 0.0,
+    "rare_f1@30": 0.554305708125297,
+    "rare_f1@40": 2.228240309050538,
+    "rare_f1@50": 3.9508472883636827
+  },
+  "best_epoch": 197,
+  "epochs_run": 200,
+  "train_seconds": 6398.4,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "last epoch, training stops when the validation loss exceeds the mean of the previous 10 epochs (max 200 epochs)",
+    "hyper_parameters": {
+      "learning_rate": 0.02,
+      "epochs": 200,
+      "hidden1": 300,
+      "dropout": 0.5,
+      "weight_decay": 0.0,
+      "early_stopping": 200,
+      "seed": 2,
+      "multilabel": true
+    },
+    "nodes": 109039,
+    "train_docs": 20904,
+    "best_epoch": 197,
+    "best_val_macro_f1": 30.6875,
+    "evaluations": 200,
+    "train_seconds": 6398.4,
+    "epochs_run": 200
+  },
+  "official": {
+    "paper": "Yao et al., Graph Convolutional Networks for Text Classification, AAAI 2019",
+    "repo": "https://github.com/yao8839836/text_gcn",
+    "commit": "962223652e9bb164ac2d83cd09fc7b8845ce860b",
+    "files": [
+      "build_graph.py",
+      "inits.py",
+      "layers.py",
+      "metrics.py",
+      "models.py",
+      "remove_words.py",
+      "train.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "rcv1_test50k (probabilities on the subset only)",
+  "test_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  },
+  "model": "Text GCN"
+}

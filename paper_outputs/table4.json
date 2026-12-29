@@ -1,0 +1,135 @@
+{
+ "table": "sensitivity, DBpedia-LT, test, seed 1; bold value = default, bold score = best Rare-F1@20 of the setting",
+ "rows": [
+  {
+   "setting": "γ",
+   "value": "0.2",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/gamma0.2/s1",
+   "map": 95.77001711496746,
+   "rare_f1@20": 91.86256824148022,
+   "best_in_group": false,
+   "title": "γ (prior mix of co-occurrence and label semantics in w̃)"
+  },
+  {
+   "setting": "γ",
+   "value": "0.5",
+   "default": true,
+   "run": "dbpedia_lt/ccg/s1",
+   "map": 95.48835173719085,
+   "rare_f1@20": 92.70187167129751,
+   "best_in_group": true,
+   "title": ""
+  },
+  {
+   "setting": "γ",
+   "value": "0.8",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/gamma0.8/s1",
+   "map": 95.89364683534137,
+   "rare_f1@20": 90.71254174443355,
+   "best_in_group": false,
+   "title": ""
+  },
+  {
+   "setting": "η",
+   "value": "1.0",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/eta1.0/s1",
+   "map": 95.76600438959707,
+   "rare_f1@20": 92.2755010732482,
+   "best_in_group": false,
+   "title": "η (rare-edge factor in L_causal)"
+  },
+  {
+   "setting": "η",
+   "value": "1.5",
+   "default": true,
+   "run": "dbpedia_lt/ccg/s1",
+   "map": 95.48835173719085,
+   "rare_f1@20": 92.70187167129751,
+   "best_in_group": false,
+   "title": ""
+  },
+  {
+   "setting": "η",
+   "value": "2.0",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/eta2.0/s1",
+   "map": 95.57735433063004,
+   "rare_f1@20": 92.80424980736767,
+   "best_in_group": true,
+   "title": ""
+  },
+  {
+   "setting": "η",
+   "value": "2.5",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/eta2.5/s1",
+   "map": 95.24301551954836,
+   "rare_f1@20": 92.41495118996409,
+   "best_in_group": false,
+   "title": ""
+  },
+  {
+   "setting": "γ_R",
+   "value": "0.5",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/gammaR0.5/s1",
+   "map": 95.87658695507957,
+   "rare_f1@20": 91.59261039820757,
+   "best_in_group": false,
+   "title": "γ_R (final counterfactual-reward weight)"
+  },
+  {
+   "setting": "γ_R",
+   "value": "1.0",
+   "default": true,
+   "run": "dbpedia_lt/ccg/s1",
+   "map": 95.48835173719085,
+   "rare_f1@20": 92.70187167129751,
+   "best_in_group": true,
+   "title": ""
+  },
+  {
+   "setting": "γ_R",
+   "value": "1.5",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/gammaR1.5/s1",
+   "map": 95.89176364151929,
+   "rare_f1@20": 92.12895613408448,
+   "best_in_group": false,
+   "title": ""
+  },
+  {
+   "setting": "M",
+   "value": "1",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/M1/s1",
+   "map": 95.34207659443199,
+   "rare_f1@20": 91.71161135198733,
+   "best_in_group": false,
+   "title": "M (CIL views per document)"
+  },
+  {
+   "setting": "M",
+   "value": "3",
+   "default": true,
+   "run": "dbpedia_lt/ccg/s1",
+   "map": 95.48835173719085,
+   "rare_f1@20": 92.70187167129751,
+   "best_in_group": true,
+   "title": ""
+  },
+  {
+   "setting": "M",
+   "value": "5",
+   "default": false,
+   "run": "dbpedia_lt/sensitivity/M5/s1",
+   "map": 95.64629809013545,
+   "rare_f1@20": 92.2891292583861,
+   "best_in_group": false,
+   "title": ""
+  }
+ ]
+}

@@ -1,0 +1,118 @@
+{
+  "dataset": "rcv1",
+  "method": "ccg",
+  "seed": 3,
+  "best_epoch": 9,
+  "epochs_run": 15,
+  "val": {
+    "map": 77.8386528992741,
+    "micro_f1": 83.65878725590956,
+    "macro_f1": 71.61158532296452,
+    "rare_f1@20": 58.93528693528693,
+    "rare_f1@30": 61.55148555148556,
+    "rare_f1@40": 61.96018567269992,
+    "rare_f1@50": 63.226122967674605
+  },
+  "test": {
+    "map": 65.82440677456385,
+    "micro_f1": 82.93744184661267,
+    "macro_f1": 63.13710923997985,
+    "rare_f1@20": 37.82180621318611,
+    "rare_f1@30": 43.78271266942237,
+    "rare_f1@40": 46.817614041598326,
+    "rare_f1@50": 49.458837190096645
+  },
+  "train_seconds": 4505.5,
+  "n_params": 127414327,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "config": {
+    "model": {
+      "method": "ccg",
+      "backbone": "roberta-base",
+      "pooling": "mean",
+      "dropout": 0.1,
+      "loss": "bce",
+      "n_players": 5,
+      "player_dim": 768,
+      "sem_hidden": 256,
+      "sem_init": 0.02,
+      "sem_input": "parents",
+      "sem_fit_weight": 1.0,
+      "use_cgm": true,
+      "use_ccr": true,
+      "use_cil": true,
+      "use_rle": true,
+      "gamma_ideal": 0.5,
+      "eta_rare": 1.5,
+      "lambda_selfloop": 0.1,
+      "causal_weight": 1.0,
+      "edge_topk": 3,
+      "edge_percentile": 95.0,
+      "edge_warmup_epochs": 5,
+      "rare_fraction": 0.3,
+      "alpha_power": 0.25,
+      "reward_weight": 0.1,
+      "beta_start": 1.0,
+      "beta_end": 0.2,
+      "gamma_r_start": 0.2,
+      "gamma_r_end": 1.0,
+      "cf_ratio_min": 0.1,
+      "cf_ratio_max": 0.15,
+      "cf_low_saliency_pool": 0.5,
+      "n_aug_views": 3,
+      "contrastive_weight": 0.01,
+      "xenv_weight": 1.0,
+      "aux_player_weight": 1.0
+    },
+    "data": {
+      "dataset_dir": "data/rcv1",
+      "max_seq_length": 256
+    },
+    "train": {
+      "seed": 3,
+      "batch_size": 16,
+      "eval_batch_size": 64,
+      "lr_encoder": 2e-05,
+      "lr_other": 0.0001,
+      "lr_graph": 0.01,
+      "weight_decay": 0.01,
+      "max_epochs": 30,
+      "patience": 5,
+      "select_metric": "macro_f1",
+      "grad_clip": 1.0,
+      "warmup_ratio": 0.06,
+      "bf16": true,
+      "num_workers": 4,
+      "log_every": 50,
+      "checkpoint_minutes": 10.0,
+      "output_dir": "runs/rcv1/ccg/s3"
+    }
+  },
+  "graph": {
+    "drift_mean": 0.0329529345035553,
+    "drift_max": 1.5947377681732178,
+    "drift_mean_edges": 0.22067852318286896,
+    "ideal_mean_edges": 0.4357457160949707,
+    "rank_corr_with_prior": 0.8395445455910513,
+    "edge_jaccard_with_initial": 0.4755244755244755,
+    "n_edges": 541
+  },
+  "test_50k": {
+    "map": 66.29441143673466,
+    "micro_f1": 82.93489652608402,
+    "macro_f1": 62.99614870572097,
+    "rare_f1@20": 37.74586354577115,
+    "rare_f1@30": 43.82602630544694,
+    "rare_f1@40": 46.44870543715975,
+    "rare_f1@50": 49.381063813779164
+  },
+  "test_50k_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  }
+}

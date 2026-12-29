@@ -1,0 +1,321 @@
+diff -u a/attention_diffusion.py b/attention_diffusion.py
+--- a/attention_diffusion.py
++++ b/attention_diffusion.py
+@@ -55,8 +55,10 @@
+         self.temp.data[-1] = (1-self._alpha)**self._k
+ 
+     def edge_attention(self, edges):
+-        z2 = th.cat([edges.src['z'], edges.dst['z']], dim=1)
+-        a = self.attn_fc(z2)
++        # CCG (memory): attn_fc(cat(z_src, z_dst)) = w_src . z_src + w_dst . z_dst + b with the node terms
++        # 'el' / 'er' computed once per node in forward() (identical math and parameters; the E x 2C concatenation,
++        # kept by autograd for each of the num_layers * num_heads * k diffusion steps, is never materialised)
++        a = edges.src['el'] + edges.dst['er'] + self.attn_fc.bias
+         return {'e': F.leaky_relu(a)}
+   
+     def forward(self, graph, features):
+@@ -69,6 +71,10 @@
+         for k in range(self._k):
+           
+           graph.ndata['z'] = features
++          # CCG (memory): node terms of attn_fc, see edge_attention
++          d = features.shape[1]
++          graph.ndata['el'] = F.linear(features, self.attn_fc.weight[:, :d])
++          graph.ndata['er'] = F.linear(features, self.attn_fc.weight[:, d:])
+           graph.apply_edges(self.edge_attention)
+           e = graph.edata.pop('e')
+           graph.edata['w'] = self.dropout(edge_softmax(graph,e))
+diff -u a/data_helper.py b/data_helper.py
+--- a/data_helper.py
++++ b/data_helper.py
+@@ -1,19 +1,23 @@
+ import os
+ import torch
+ import csv
++import numpy as np  # CCG (multi-label): compact multi-hot label matrix
+ 
++# CCG (I/O): data root next to this file (official: a hard-coded absolute data directory); the adapter exports there
++DATA_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
++# CCG (compat): tensors on the GPU when there is one (official: .cuda() always), so that it also runs on the CPU
++DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+ 
+-class DataHelper(object):
+-    def __init__(self, dataset, mode, vocab=None):
+-        allowed_data = ['r8', 'r52', 'mr', 'SST1', 'SST2', 'IMDB', 'TREC', 'WebKB', 'DBLP', 'ag_news']
+ 
+-        if dataset not in allowed_data:
+-            raise ValueError('currently allowed data: %s' % ','.join(allowed_data))
+-        else:
+-            self.dataset = dataset
++class DataHelper(object):
++    # CCG (multi-label): multi_label=True reads comma-separated label names into multi-hot rows
++    def __init__(self, dataset, mode, vocab=None, multi_label=False):
++        # CCG (I/O): the dataset whitelist is dropped (our exported datasets have their own names)
++        self.dataset = dataset
++        self.multi_label = multi_label
+ 
+         self.mode = mode
+-        self.base = '/DADGNN/data/' + self.dataset
++        self.base = os.path.join(DATA_ROOT, self.dataset)  # CCG (I/O)
+         self.current_set = os.path.join(self.base, '%s-%s.txt' % (self.dataset, self.mode))
+ 
+         with open(os.path.join(self.base, 'label.txt')) as f:
+@@ -38,6 +42,16 @@
+         self.content = [list(map(lambda x: self.word2id(x), doc.split(' '))) for doc in content]
+ 
+     def label_to_onehot(self, label_str):
++        # CCG (multi-label): label field = comma-separated label names -> multi-hot uint8 row over label.txt
++        # (a numpy matrix rather than python lists: 781k x 101 on the RCV1 test split)
++        if self.multi_label:
++            index = {l: j for j, l in enumerate(self.labels_str)}
++            rows = np.zeros((len(label_str), len(self.labels_str)), dtype=np.uint8)
++            for i, field in enumerate(label_str):
++                for l in field.split(','):
++                    if l:
++                        rows[i, index[l]] = 1
++            return rows
+ 
+         return [self.labels_str.index(l) for l in label_str]
+ 
+@@ -64,9 +78,14 @@
+             vocab = f.read()
+             self.vocab = vocab.split('\n')
+ 
+-    def batch_iter(self, batch_size, num_epoch):
++    # CCG (protocol): drop_last=False covers every document in file order (evaluation); the official
++    # int(len / batch_size) batches (drop_last=True) are kept for training
++    def batch_iter(self, batch_size, num_epoch, drop_last=True):
+         for i in range(num_epoch):
+-            num_per_epoch = int(len(self.content) / batch_size)
++            if drop_last:
++                num_per_epoch = int(len(self.content) / batch_size)
++            else:
++                num_per_epoch = (len(self.content) + batch_size - 1) // batch_size
+             for batch_id in range(num_per_epoch):
+                 start = batch_id * batch_size
+                 end = min((batch_id + 1) * batch_size, len(self.content))
+@@ -74,6 +93,10 @@
+                 content = self.content[start:end]
+                 label = self.label[start:end]
+ 
+-                yield content, torch.tensor(label).cuda(), i
++                # CCG (multi-label / compat): float multi-hot targets for BCE; model device instead of .cuda()
++                if self.multi_label:
++                    yield content, torch.tensor(label, dtype=torch.float32).to(DEVICE), i
++                else:
++                    yield content, torch.tensor(label).to(DEVICE), i
+ 
+   
+diff -u a/model_pre.py b/model_pre.py
+--- a/model_pre.py
++++ b/model_pre.py
+@@ -1,3 +1,4 @@
++import os  # CCG (I/O): GloVe path from $GNN_ASSETS
+ import dgl
+ import torch
+ import torch.nn.functional as F
+@@ -28,7 +29,10 @@
+         self.vocab = vocab
+ 
+         self.node_hidden = torch.nn.Embedding(len(vocab), num_feats)
+-        self.node_hidden.weight.data.copy_(torch.tensor(self.load_word2vec('/content/glove.6B.300d.txt')))
++        # CCG (I/O): GloVe 6B-300d (word2vec text format, as load_word2vec_format needs) from $GNN_ASSETS
++        # (official: a hard-coded absolute GloVe path)
++        self.node_hidden.weight.data.copy_(torch.tensor(self.load_word2vec(
++            os.path.join(os.environ['GNN_ASSETS'], 'glove.6B.300d.w2v.txt'))))
+         self.node_hidden.weight.requires_grad = True
+ 
+         self.len_vocab = len(vocab)
+@@ -90,12 +94,11 @@
+ 
+         old_to_new = dict(zip(local_vocab, range(len(local_vocab))))
+ 
+-        if self.is_cuda:
+-            local_vocab = torch.tensor(list(local_vocab)).cuda()
+-        else:
+-            local_vocab = torch.tensor(list(local_vocab))
++        # CCG (compat): node ids and graph on the embedding's device (official: .cuda() / .to('cuda'))
++        device = self.node_hidden.weight.device
++        local_vocab = torch.tensor(list(local_vocab)).to(device)
+ 
+-        sub_graph = dgl.DGLGraph().to('cuda')
++        sub_graph = dgl.DGLGraph().to(device)
+         sub_graph.add_nodes(len(local_vocab))
+         local_node_hidden = self.node_hidden(local_vocab)
+ 
+diff -u a/train_pre.py b/train_pre.py
+--- a/train_pre.py
++++ b/train_pre.py
+@@ -1,6 +1,6 @@
+ import torch
+ from model_pre import Model
+-from data_helper import DataHelper
++from data_helper import DataHelper, DATA_ROOT  # CCG (I/O): repo-relative data root
+ import numpy as np
+ import tqdm
+ import sys, random
+@@ -9,6 +9,11 @@
+ import os
+ import warnings
+ 
++# CCG (I/O): validation-only checkpoint selection + probability files (baselines/common.py)
++sys.path.insert(0, os.environ['GNN_COMMON_DIR'])
++from common import Selector, scores_to_probs
++import copy  # CCG: in-memory copy of the best-validation weights
++
+ warnings.filterwarnings("ignore")
+ NUM_ITER_EVAL = 100
+ EARLY_STOP_EPOCH = 10
+@@ -64,25 +69,62 @@
+     return torch.div(correct, total_pred).to('cpu').numpy()
+ 
+ 
+-def train(ngram, name, wd, bar, drop_out, num_hidden, num_layers, num_heads, k, alpha, dataset, is_cuda, edges=True):
++def predict_probs(model, data_helper):
++    """CCG (protocol): probabilities of EVERY document of a split, in file order (the official dev() / test()
++    drop the last partial batch), batches of 64 under no_grad; softmax (single-label) or sigmoid (multi-label),
++    converted per batch (row-wise, so identical to converting the whole matrix; bounded host memory on RCV1)."""
++    model.eval()
++    probs = []
++    with torch.no_grad():
++        for content, label, _ in data_helper.batch_iter(batch_size=64, num_epoch=1, drop_last=False):
++            probs.append(scores_to_probs(model(content).float().cpu().numpy(), not data_helper.multi_label))
++    return np.concatenate(probs, axis=0)
++
++
++def label_matrix(data_helper):
++    """CCG (I/O): labels of a split as a documents x labels 0/1 matrix (label.txt column order)."""
++    L = len(data_helper.labels_str)
++    if data_helper.multi_label:
++        return np.array(data_helper.label, dtype=np.float32).reshape(-1, L)
++    Y = np.zeros((len(data_helper.label), L), dtype=np.float32)
++    Y[np.arange(len(data_helper.label)), data_helper.label] = 1.0
++    return Y
++
++
++# CCG: out_dir / multi_label / extra (run directory, label head, selection.json info)
++def train(ngram, name, wd, bar, drop_out, num_hidden, num_layers, num_heads, k, alpha, dataset, is_cuda, edges=True,
++          out_dir='', multi_label=False, extra=None):
+ 
+     print('load data helper.')
+-    path = '/DADGNN/data/' + dataset + '/' + dataset + '-vocab.txt'
++    path = os.path.join(DATA_ROOT, dataset, dataset + '-vocab.txt')  # CCG (I/O): no hard-coded absolute path
+     with open(path,'r') as f:
+       vocab = f.read()
+       vocab = vocab.split('\n')
+-    data_helper = DataHelper(dataset=dataset, mode='train', vocab=vocab)
++    data_helper = DataHelper(dataset=dataset, mode='train', vocab=vocab, multi_label=multi_label)
+     model = Model(num_hidden, num_layers, num_heads, k, alpha,
+                       vocab=data_helper.vocab, n_gram=ngram, drop_out=drop_out, class_num=len(data_helper.labels_str), num_feats=300)
+     
+-    dev_data_helper = DataHelper(dataset=dataset, mode='dev', vocab=vocab)
++    dev_data_helper = DataHelper(dataset=dataset, mode='dev', vocab=vocab, multi_label=multi_label)
++    # CCG (I/O): the test split is read once (official: test() re-reads it at every evaluation)
++    test_data_helper = DataHelper(dataset=dataset, mode='test', vocab=vocab, multi_label=multi_label)
+     if is_cuda:
+         print('cuda')
+         model.cuda()
+ 
+-    loss_func = torch.nn.CrossEntropyLoss()
++    # CCG (multi-label): sigmoid + binary cross-entropy on multi-label data; softmax CE otherwise (official)
++    loss_func = torch.nn.BCEWithLogitsLoss() if multi_label else torch.nn.CrossEntropyLoss()
+     optim = torch.optim.Adam(model.parameters(), weight_decay=wd)
+ 
++    # CCG (protocol): common.Selector keeps the evaluation with the best validation macro-F1 on OUR validation
++    # split and its validation probabilities; the weights of that evaluation are kept in memory and the test split
++    # is scored once with them after training, like the official end of run (which reloads the best checkpoint and
++    # tests it), but the official choice of that checkpoint was val_acc = test(model, dataset), the TEST accuracy
++    selector = Selector(out_dir, label_matrix(dev_data_helper), not multi_label,
++                        official_selection="test-set accuracy (strict >) every NUM_ITER_EVAL=100 training iterations; "
++                                           "early stop once epoch - last_best_epoch >= EARLY_STOP_EPOCH=10 "
++                                           "(checked at evaluations); 100 epochs max",
++                        n_test=len(test_data_helper.content), extra=extra)
++
+ 
+     iter = 0
+     if bar:
+@@ -99,9 +141,12 @@
+ 
+         logits = model(content)
+         loss = loss_func(logits, label)
+-        pred = torch.argmax(logits, dim=1)
+-
+-        correct = torch.sum(pred == label)
++        # CCG (multi-label): training accuracy (log only) = exact match of p >= 0.5 rows on multi-label data
++        if multi_label:
++            correct = torch.sum(((logits >= 0).float() == label).all(dim=1))
++        else:
++            pred = torch.argmax(logits, dim=1)
++            correct = torch.sum(pred == label)
+         total_correct += correct
+         total += len(label)
+         total_loss += loss.item()
+@@ -117,22 +162,18 @@
+             if bar:
+                 pbar.close()
+ 
+-            val_acc = test(model, dataset)
+-            if val_acc > best_acc:
+-                best_acc = val_acc
++            # CCG (protocol): our validation macro-F1 replaces the official test accuracy, both for the
++            # checkpoint choice and for the official early-stopping counter (last_best_epoch); the best weights are
++            # kept in memory instead of torch.save(name + '.pth') ('epoch' field = iteration count)
++            if selector.update(iter, predict_probs(model, dev_data_helper), None,
++                               ep=epoch, train_loss=total_loss / NUM_ITER_EVAL,
++                               train_acc=float(total_correct) / float(total), time=str(get_time_dif(start_time))):
++                best_state = copy.deepcopy(model.state_dict())
+                 last_best_epoch = epoch
+                 improved = '*'
+ 
+-                torch.save(model.state_dict(), name + '.pth')
+-
+             if epoch - last_best_epoch >= EARLY_STOP_EPOCH:
+-                return model
+-            msg = 'Epoch: {0:>6} Iter: {1:>6}, Train Loss: {5:>7.2}, Train Acc: {6:>7.2%}' \
+-                  + 'Val Acc: {2:>7.2%}, Time: {3}{4}' \
+-                  # + ' Time: {5} {6}'
+-
+-            print(msg.format(epoch, iter, val_acc, get_time_dif(start_time), improved, total_loss/ NUM_ITER_EVAL,
+-                             float(total_correct) / float(total)))
++                break  # CCG: official 'return model'; the Selector is finished below
+ 
+             total_loss = 0.0
+             total_correct = 0
+@@ -140,6 +181,11 @@
+             if bar:
+                 pbar = tqdm.tqdm(total=NUM_ITER_EVAL)
+ 
++    # CCG (protocol / I/O): test probabilities of the best-validation weights (scored once, full test split),
++    # then selected probabilities + selection.json (test metrics are computed later by score.py)
++    model.load_state_dict(best_state)
++    selector.set_test(predict_probs(model, test_data_helper))
++    selector.finish(iterations=iter, last_epoch=epoch, stopped_early=bool(epoch - last_best_epoch >= EARLY_STOP_EPOCH))
+     return model
+ 
+ 
+@@ -159,6 +205,9 @@
+     parser.add_argument('--dataset', required=True, type=str, help='dataset')
+     parser.add_argument('--edges', required=False, type=int, default=1, help='trainable edges')
+     parser.add_argument('--rand', required=False, type=int, default=42, help='rand_seed')
++    # CCG flags
++    parser.add_argument('--out_dir', required=True, type=str, help='CCG: run directory (common.Selector)')
++    parser.add_argument('--multilabel', required=False, type=int, default=0, help='CCG: 1 = sigmoid + BCE head')
+ 
+     args = parser.parse_args()
+ 
+@@ -184,7 +233,11 @@
+     else:
+         edges = False
+ 
+-    model = train(args.ngram, args.name, args.wd, bar, args.dropout, args.num_hidden, args.num_layers, args.num_heads, args.k, args.alpha,dataset=args.dataset, is_cuda=True, edges=edges)
+-    model.load_state_dict(torch.load('model.pth'))
+-    result = test(model, args.dataset)
+-    print('top-1 test acc: ', result)
++    # CCG (compat): GPU only when available; the selected probabilities are written by train() via the
++    # Selector (official: reload 'model.pth' and print the test accuracy)
++    model = train(args.ngram, args.name, args.wd, bar, args.dropout, args.num_hidden, args.num_layers, args.num_heads,
++                  args.k, args.alpha, dataset=args.dataset, is_cuda=torch.cuda.is_available(), edges=edges,
++                  out_dir=args.out_dir, multi_label=bool(args.multilabel),
++                  extra={'hyper_parameters': dict({k: v for k, v in vars(args).items() if k != 'out_dir'},
++                                                  batch_size=64, lr=1e-3, epochs=100, max_length=350,
++                                                  NUM_ITER_EVAL=NUM_ITER_EVAL, EARLY_STOP_EPOCH=EARLY_STOP_EPOCH)})

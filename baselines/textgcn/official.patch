@@ -1,0 +1,337 @@
+diff -u a/build_graph.py b/build_graph.py
+--- a/build_graph.py
++++ b/build_graph.py
+@@ -12,15 +12,15 @@
+ import sys
+ from scipy.spatial.distance import cosine
+ 
+-if len(sys.argv) != 2:
+-	sys.exit("Use: python build_graph.py <dataset>")
++# CCG (tuning): optional 2nd argument = PMI window size (official 20; Text GCN's sensitivity study covers 5-30)
++if len(sys.argv) not in (2, 3):
++	sys.exit("Use: python build_graph.py <dataset> [window_size]")
+ 
+ datasets = ['20ng', 'R8', 'R52', 'ohsumed', 'mr']
+ # build corpus
+ dataset = sys.argv[1]
+ 
+-if dataset not in datasets:
+-	sys.exit("wrong dataset name")
++# CCG (I/O): our exported corpora have their own names; the dataset whitelist check is dropped
+ 
+ # Read Word Vectors
+ # word_vector_file = 'data/glove.6B/glove.6B.300d.txt'
+@@ -34,6 +34,7 @@
+ # shulffing
+ doc_name_list = []
+ doc_train_list = []
++doc_val_list = []  # CCG
+ doc_test_list = []
+ 
+ f = open('data/' + dataset + '.txt', 'r')
+@@ -45,6 +46,8 @@
+         doc_test_list.append(line.strip())
+     elif temp[1].find('train') != -1:
+         doc_train_list.append(line.strip())
++    elif temp[1] == 'val':  # CCG: our validation split
++        doc_val_list.append(line.strip())
+ f.close()
+ # print(doc_train_list)
+ # print(doc_test_list)
+@@ -57,12 +60,12 @@
+ f.close()
+ # print(doc_content_list)
+ 
+-train_ids = []
+-for train_name in doc_train_list:
+-    train_id = doc_name_list.index(train_name)
+-    train_ids.append(train_id)
++# CCG (protocol): fixed split = our train docs, then OUR validation docs (official: the last 10 % of the
++# shuffled training list), then the test docs, each in file order (no shuffle), so that the validation / test
++# node rows map back to validation.jsonl / test.jsonl. A name -> index dict replaces the quadratic list.index().
++name_to_id = {name: i for i, name in enumerate(doc_name_list)}
++train_ids = [name_to_id[name] for name in doc_train_list] + [name_to_id[name] for name in doc_val_list]
+ print(train_ids)
+-random.shuffle(train_ids)
+ 
+ # partial labeled data
+ #train_ids = train_ids[:int(0.2 * len(train_ids))]
+@@ -72,12 +75,8 @@
+ f.write(train_ids_str)
+ f.close()
+ 
+-test_ids = []
+-for test_name in doc_test_list:
+-    test_id = doc_name_list.index(test_name)
+-    test_ids.append(test_id)
++test_ids = [name_to_id[name] for name in doc_test_list]
+ print(test_ids)
+-random.shuffle(test_ids)
+ 
+ test_ids_str = '\n'.join(str(index) for index in test_ids)
+ f = open('data/' + dataset + '.test.index', 'w')
+@@ -208,11 +207,19 @@
+ '''
+ 
+ # label list
+-label_set = set()
+-for doc_meta in shuffle_doc_name_list:
+-    temp = doc_meta.split('\t')
+-    label_set.add(temp[2])
+-label_list = list(label_set)
++# CCG (multi-label): label columns follow our meta order (data/<dataset>_labels.txt; official: set() order);
++# the label field of data/<dataset>.txt holds comma-separated label indices (one index on single-label data)
++with open('data/' + dataset + '_labels.txt', 'r') as f:
++    label_list = [l.rstrip('\n') for l in f.readlines() if l.strip()]
++
++
++def label_vector(doc_meta):
++    """CCG (multi-label): multi-hot over label_list (= the official one-hot on single-label data)."""
++    one_hot = [0 for l in range(len(label_list))]
++    for label_index in doc_meta.split('\t')[2].split(','):
++        one_hot[int(label_index)] = 1
++    return one_hot
++
+ 
+ label_list_str = '\n'.join(label_list)
+ f = open('data/corpus/' + dataset + '_labels.txt', 'w')
+@@ -222,7 +229,8 @@
+ # x: feature vectors of training docs, no initial features
+ # slect 90% training set
+ train_size = len(train_ids)
+-val_size = int(0.1 * train_size)
++# CCG (protocol): validation = our validation docs (appended after the train docs, see train_ids)
++val_size = len(doc_val_list)
+ real_train_size = train_size - val_size  # - int(0.5 * train_size)
+ # different training rates
+ 
+@@ -260,13 +268,7 @@
+ 
+ y = []
+ for i in range(real_train_size):
+-    doc_meta = shuffle_doc_name_list[i]
+-    temp = doc_meta.split('\t')
+-    label = temp[2]
+-    one_hot = [0 for l in range(len(label_list))]
+-    label_index = label_list.index(label)
+-    one_hot[label_index] = 1
+-    y.append(one_hot)
++    y.append(label_vector(shuffle_doc_name_list[i]))  # CCG
+ y = np.array(y)
+ print(y)
+ 
+@@ -298,13 +300,7 @@
+ 
+ ty = []
+ for i in range(test_size):
+-    doc_meta = shuffle_doc_name_list[i + train_size]
+-    temp = doc_meta.split('\t')
+-    label = temp[2]
+-    one_hot = [0 for l in range(len(label_list))]
+-    label_index = label_list.index(label)
+-    one_hot[label_index] = 1
+-    ty.append(one_hot)
++    ty.append(label_vector(shuffle_doc_name_list[i + train_size]))  # CCG
+ ty = np.array(ty)
+ print(ty)
+ 
+@@ -356,13 +352,7 @@
+ 
+ ally = []
+ for i in range(train_size):
+-    doc_meta = shuffle_doc_name_list[i]
+-    temp = doc_meta.split('\t')
+-    label = temp[2]
+-    one_hot = [0 for l in range(len(label_list))]
+-    label_index = label_list.index(label)
+-    one_hot[label_index] = 1
+-    ally.append(one_hot)
++    ally.append(label_vector(shuffle_doc_name_list[i]))  # CCG
+ 
+ for i in range(vocab_size):
+     one_hot = [0 for l in range(len(label_list))]
+@@ -377,7 +367,7 @@
+ '''
+ 
+ # word co-occurence with context windows
+-window_size = 20
++window_size = int(sys.argv[2]) if len(sys.argv) == 3 else 20  # CCG (tuning): official 20
+ windows = []
+ 
+ for doc_words in shuffle_doc_words_list:
+diff -u a/metrics.py b/metrics.py
+--- a/metrics.py
++++ b/metrics.py
+@@ -10,6 +10,15 @@
+     return tf.reduce_mean(loss)
+ 
+ 
++def masked_sigmoid_cross_entropy(preds, labels, mask):
++    """CCG (multi-label): sigmoid binary cross-entropy (mean over labels) with the same node masking."""
++    loss = tf.reduce_mean(tf.nn.sigmoid_cross_entropy_with_logits(logits=preds, labels=labels), axis=1)
++    mask = tf.cast(mask, dtype=tf.float32)
++    mask /= tf.reduce_mean(mask)
++    loss *= mask
++    return tf.reduce_mean(loss)
++
++
+ def masked_accuracy(preds, labels, mask):
+     """Accuracy with masking."""
+     correct_prediction = tf.equal(tf.argmax(preds, 1), tf.argmax(labels, 1))
+diff -u a/models.py b/models.py
+--- a/models.py
++++ b/models.py
+@@ -150,8 +150,13 @@
+             self.loss += FLAGS.weight_decay * tf.nn.l2_loss(var)
+ 
+         # Cross entropy error
+-        self.loss += masked_softmax_cross_entropy(self.outputs, self.placeholders['labels'],
+-                                                  self.placeholders['labels_mask'])
++        # CCG (multi-label): sigmoid + binary cross-entropy on multi-label data; softmax CE otherwise (official)
++        if FLAGS.multilabel:
++            self.loss += masked_sigmoid_cross_entropy(self.outputs, self.placeholders['labels'],
++                                                      self.placeholders['labels_mask'])
++        else:
++            self.loss += masked_softmax_cross_entropy(self.outputs, self.placeholders['labels'],
++                                                      self.placeholders['labels_mask'])
+ 
+     def _accuracy(self):
+         self.accuracy = masked_accuracy(self.outputs, self.placeholders['labels'],
+diff -u a/remove_words.py b/remove_words.py
+--- a/remove_words.py
++++ b/remove_words.py
+@@ -8,11 +8,9 @@
+ if len(sys.argv) != 2:
+ 	sys.exit("Use: python remove_words.py <dataset>")
+ 
+-datasets = ['20ng', 'R8', 'R52', 'ohsumed', 'mr']
+ dataset = sys.argv[1]
+ 
+-if dataset not in datasets:
+-	sys.exit("wrong dataset name")
++# CCG (I/O): our exported corpora have their own names; the dataset whitelist check is dropped
+ 
+ nltk.download('stopwords')
+ stop_words = set(stopwords.words('english'))
+diff -u a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -11,23 +11,27 @@
+ import os
+ import sys
+ 
+-if len(sys.argv) != 2:
++# CCG (I/O): validation-only checkpoint selection + probability files (baselines/common.py)
++sys.path.insert(0, os.environ['GNN_COMMON_DIR'])
++from common import Selector, scores_to_probs
++
++# CCG (I/O): extra --flags after the dataset name; any dataset name (our exported corpora)
++if len(sys.argv) < 2:
+ 	sys.exit("Use: python train.py <dataset>")
+ 
+-datasets = ['20ng', 'R8', 'R52', 'ohsumed', 'mr']
+ dataset = sys.argv[1]
+ 
+-if dataset not in datasets:
+-	sys.exit("wrong dataset name")
+-
+ 
+ # Set random seed
+-seed = random.randint(1, 200)
++# CCG: seed from --seed (official: random.randint(1, 200)); parsed by hand because FLAGS is defined below
++seed = int([a.split('=', 1)[1] for a in sys.argv if a.startswith('--seed=')][0])
++random.seed(seed)
+ np.random.seed(seed)
+ tf.set_random_seed(seed)
+ 
+ # Settings
+-os.environ["CUDA_VISIBLE_DEVICES"] = ""
++# CCG (device): the official script hides every GPU (CPU run); here the driver chooses the device through
++# CUDA_VISIBLE_DEVICES (GPU when the TF build supports it). Same computation either way.
+ 
+ flags = tf.app.flags
+ FLAGS = flags.FLAGS
+@@ -44,6 +48,11 @@
+ flags.DEFINE_integer('early_stopping', 10,
+                      'Tolerance for early stopping (# of epochs).')
+ flags.DEFINE_integer('max_degree', 3, 'Maximum Chebyshev polynomial degree.')
++# CCG flags
++flags.DEFINE_integer('seed', 1, 'CCG: random seed.')
++flags.DEFINE_string('out_dir', '', 'CCG: run directory (probabilities, train_log.jsonl, selection.json).')
++flags.DEFINE_boolean('multilabel', False, 'CCG: sigmoid + binary cross-entropy head (multi-label data).')
++flags.DEFINE_float('gpu_fraction', 0.12, 'CCG (shared GPU): per-process GPU memory cap.')
+ 
+ # Load data
+ adj, features, y_train, y_val, y_test, train_mask, val_mask, test_mask, train_size, test_size = load_corpus(
+@@ -88,7 +97,9 @@
+ model = model_func(placeholders, input_dim=features[2][1], logging=True)
+ 
+ # Initialize session
+-session_conf = tf.ConfigProto(gpu_options=tf.GPUOptions(allow_growth=True))
++# CCG (shared GPU): official allow_growth plus a hard per-process cap
++session_conf = tf.ConfigProto(gpu_options=tf.GPUOptions(allow_growth=True,
++                                                        per_process_gpu_memory_fraction=FLAGS.gpu_fraction))
+ sess = tf.Session(config=session_conf)
+ 
+ 
+@@ -97,14 +108,28 @@
+     t_test = time.time()
+     feed_dict_val = construct_feed_dict(
+         features, support, labels, mask, placeholders)
+-    outs_val = sess.run([model.loss, model.accuracy, model.pred, model.labels], feed_dict=feed_dict_val)
+-    return outs_val[0], outs_val[1], outs_val[2], outs_val[3], (time.time() - t_test)
++    # CCG (I/O): also return the logits of every node (one full-graph forward pass, dropout off)
++    outs_val = sess.run([model.loss, model.accuracy, model.pred, model.labels, model.outputs], feed_dict=feed_dict_val)
++    return outs_val[0], outs_val[1], outs_val[2], outs_val[3], (time.time() - t_test), outs_val[4]
+ 
+ 
+ # Init variables
+ sess.run(tf.global_variables_initializer())
+ 
+ cost_val = []
++# CCG (protocol): the official script trains until its early-stopping rule fires (validation loss above the
++# mean of the previous 10 epochs) and tests the LAST model; that rule still runs on our validation split, and
++# common.Selector keeps the epoch with the best validation macro-F1 and its validation / test probabilities.
++single_label = not FLAGS.multilabel
++val_rows = np.where(val_mask)[0]
++test_rows = np.where(test_mask)[0]
++selector = Selector(FLAGS.out_dir, y_val[val_rows], single_label,
++                    official_selection="last epoch, training stops when the validation loss exceeds the mean of "
++                                       "the previous 10 epochs (max 200 epochs)",
++                    n_test=len(test_rows),
++                    extra={"hyper_parameters": {k: getattr(FLAGS, k) for k in (
++                        'learning_rate', 'epochs', 'hidden1', 'dropout', 'weight_decay', 'early_stopping', 'seed',
++                        'multilabel')}, "nodes": int(adj.shape[0]), "train_docs": int(train_mask.sum())})
+ 
+ # Train model
+ for epoch in range(FLAGS.epochs):
+@@ -120,10 +145,15 @@
+                      model.layers[0].embedding], feed_dict=feed_dict)
+ 
+     # Validation
+-    cost, acc, pred, labels, duration = evaluate(
++    cost, acc, pred, labels, duration, logits = evaluate(
+         features, support, y_val, val_mask, placeholders)
+     cost_val.append(cost)
+ 
++    # CCG (protocol): validation macro-F1 selection; the same forward pass gives the test-node logits
++    selector.update(epoch + 1, scores_to_probs(logits[val_rows], single_label),
++                    lambda: scores_to_probs(logits[test_rows], single_label),
++                    train_loss=round(float(outs[1]), 5), val_loss=round(float(cost), 5), val_acc=round(float(acc), 5))
++
+     print("Epoch:", '%04d' % (epoch + 1), "train_loss=", "{:.5f}".format(outs[1]),
+           "train_acc=", "{:.5f}".format(
+               outs[2]), "val_loss=", "{:.5f}".format(cost),
+@@ -134,6 +164,12 @@
+         break
+ 
+ print("Optimization Finished!")
++# CCG (I/O): selected probabilities + selection.json; test metrics are computed by score.py, so the
++# official test report and embedding dumps below are skipped
++selector.finish(epochs_run=epoch + 1)
++print('Best epoch (validation macro-F1):', selector.best_epoch)
++sys.exit(0)
++print("Optimization Finished!")
+ 
+ # Testing
+ test_cost, test_acc, pred, labels, test_duration = evaluate(

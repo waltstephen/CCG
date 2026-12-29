@@ -1,0 +1,21 @@
+{
+ "config": "configs/ccg.json",
+ "dataset_dir": "data/rcv1",
+ "num_labels": 101,
+ "n_players": 5,
+ "params_M": 127.414327,
+ "batch_size": 32,
+ "seq_len": 256,
+ "precision": "fp16 weights + fp16 autocast",
+ "weights_and_buffers_MB": 256.75390625,
+ "peak_allocated_GB": 0.44233131408691406,
+ "peak_reserved_GB": 0.685546875,
+ "process_total_GB": 1.18359375,
+ "latency_ms_median": 14.596838504076004,
+ "latency_ms_mean": 15.270079071633518,
+ "latency_ms_p90": 16.94920612499118,
+ "encoder_only_ms_median": 14.373706537298858,
+ "throughput_docs_per_s": 2192.2555347217385,
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "torch": "2.6.0+cu124"
+}

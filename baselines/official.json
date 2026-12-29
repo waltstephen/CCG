@@ -1,0 +1,34 @@
+{
+  "texting": {
+    "paper": "Zhang et al., Every Document Owns Its Structure: Inductive Text Classification via Graph Neural Networks, ACL 2020",
+    "repo": "https://github.com/CRIPAC-DIG/TextING",
+    "commit": "afbeca7b6e35606c0973c5619e7a21680213ef73",
+    "files": ["build_graph.py", "inits.py", "layers.py", "metrics.py", "models.py", "remove_words.py", "train.py", "utils.py"]
+  },
+  "textgcn": {
+    "paper": "Yao et al., Graph Convolutional Networks for Text Classification, AAAI 2019",
+    "repo": "https://github.com/yao8839836/text_gcn",
+    "commit": "962223652e9bb164ac2d83cd09fc7b8845ce860b",
+    "files": ["build_graph.py", "inits.py", "layers.py", "metrics.py", "models.py", "remove_words.py", "train.py", "utils.py"]
+  },
+  "hypergat": {
+    "paper": "Ding et al., Be More with Less: Hypergraph Attention Networks for Inductive Text Classification, EMNLP 2020",
+    "repo": "https://github.com/kaize0409/HyperGAT_TextClassification",
+    "commit": "9af29b6837b95344bbc5a567e0673b41c616c88f",
+    "files": ["generate_lda.py", "layers.py", "model.py", "preprocess.py", "run.py", "utils.py"]
+  },
+  "dadgnn": {
+    "paper": "Liu et al., Deep Attention Diffusion Graph Neural Networks for Text Classification, EMNLP 2021",
+    "repo": "https://github.com/KEAML-JLU/DADGNN",
+    "commit": "b0360ffa4db65953c7ca276338b3aefc7713e7cd",
+    "files": ["attention_diffusion.py", "data_helper.py", "model_pre.py", "train_pre.py"]
+  },
+  "hgat": {
+    "paper": "Yang et al., HGAT: Heterogeneous Graph Attention Networks for Semi-supervised Short Text Classification, ACM TOIS 2021",
+    "repo": "https://github.com/BUPT-GAMMA/HGAT",
+    "commit": "292ce1a8ec85e8c71258368767f98d98c4f94849",
+    "files": ["build_data.py", "build_features.py", "build_network.py", "tagMe.py", "utils.py", "data/stopwords_en.txt",
+              "model/code/__init__.py", "model/code/layers.py", "model/code/models.py", "model/code/print_log.py",
+              "model/code/train.py", "model/code/utils.py", "model/code/utils_inductive.py"]
+  }
+}

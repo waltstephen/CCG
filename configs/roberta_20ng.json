@@ -1,0 +1,22 @@
+{
+  "model": {
+    "method": "roberta",
+    "backbone": "roberta-base",
+    "pooling": "mean",
+    "loss": "ce"
+  },
+  "data": {
+    "dataset_dir": "data/20ng",
+    "max_seq_length": 256
+  },
+  "train": {
+    "batch_size": 16,
+    "lr_encoder": 2e-5,
+    "lr_other": 1e-4,
+    "weight_decay": 0.01,
+    "max_epochs": 30,
+    "patience": 5,
+    "select_metric": "macro_f1",
+    "grad_clip": 1.0
+  }
+}

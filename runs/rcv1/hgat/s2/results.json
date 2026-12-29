@@ -1,0 +1,81 @@
+{
+  "dataset": "rcv1",
+  "method": "hgat",
+  "setting": "default",
+  "seed": 2,
+  "val": {
+    "map": 70.66634498399792,
+    "micro_f1": 82.00282812700861,
+    "macro_f1": 63.30531811185676,
+    "rare_f1@20": 40.928030303030305,
+    "rare_f1@30": 44.95919059154353,
+    "rare_f1@40": 45.71844104524654,
+    "rare_f1@50": 49.410364710757726
+  },
+  "test": {
+    "map": 55.415229286705056,
+    "micro_f1": 78.29831771713516,
+    "macro_f1": 48.46520861504865,
+    "rare_f1@20": 14.675141918254674,
+    "rare_f1@30": 21.02631095636135,
+    "rare_f1@40": 25.023498133637982,
+    "rare_f1@50": 29.06465977388592
+  },
+  "best_epoch": 95,
+  "epochs_run": 300,
+  "train_seconds": 437.0,
+  "sizes": {
+    "train": 20904,
+    "validation": 2245,
+    "test": 781265
+  },
+  "num_labels": 101,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "epoch with the best validation accuracy (multi-label: exact-match ratio of arg-max-forced + p >= 0.5 decisions), strict improvement, over a fixed 300 epochs; test reported at that epoch",
+    "hgat_dataset": "ccg_multi",
+    "types": "text,topic",
+    "lr": 0.05,
+    "dropout": 0.5,
+    "weight_decay": 0,
+    "hidden": 512,
+    "epochs": 300,
+    "seed": 2,
+    "output": "sigmoid",
+    "loss": "official margin loss (m+ 0.9, m- 0.1, lambda 0.25)",
+    "best_epoch": 95,
+    "best_val_macro_f1": 63.3019,
+    "evaluations": 300,
+    "train_seconds": 437.0,
+    "epochs_run": 300,
+    "official_rule_epoch": 74,
+    "official_rule_val_acc": 50.82405345211581
+  },
+  "official": {
+    "paper": "Yang et al., HGAT: Heterogeneous Graph Attention Networks for Semi-supervised Short Text Classification, ACM TOIS 2021",
+    "repo": "https://github.com/BUPT-GAMMA/HGAT",
+    "commit": "292ce1a8ec85e8c71258368767f98d98c4f94849",
+    "files": [
+      "build_data.py",
+      "build_features.py",
+      "build_network.py",
+      "tagMe.py",
+      "utils.py",
+      "data/stopwords_en.txt",
+      "model/code/__init__.py",
+      "model/code/layers.py",
+      "model/code/models.py",
+      "model/code/print_log.py",
+      "model/code/train.py",
+      "model/code/utils.py",
+      "model/code/utils_inductive.py"
+    ]
+  },
+  "test_subset": "rcv1_test50k (probabilities on the subset only)",
+  "test_source": {
+    "indices": "data_splits/rcv1_test50k.txt",
+    "n": 50000
+  },
+  "model": "HGAT (no entity nodes)"
+}

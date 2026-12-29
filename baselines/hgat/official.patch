@@ -1,0 +1,788 @@
+diff -u a/build_data.py b/build_data.py
+--- a/build_data.py
++++ b/build_data.py
+@@ -12,7 +12,9 @@
+ 
+ from utils import sample
+ 
+-DATASETS = 'example'
++# CCG: I/O - dataset / entity mode chosen by the adapter through env vars instead of editing this line.
++DATASETS = os.environ.get('HGAT_DATASET', 'example')
++ENTITIES = os.environ.get('HGAT_ENTITIES', 'tagme')
+ 
+ 
+ 
+@@ -48,12 +50,16 @@
+     features_TFIDF = pickle.load(f)
+ with open(datapath+"features_index.pkl", 'rb') as f:
+     features_index_BOWTFIDF = pickle.load(f)
+-with open(datapath+"features_entity_descBOW.pkl", 'rb') as f:
+-    features_entity_BOW = pickle.load(f)
+-with open(datapath+"features_entity_descTFIDF.pkl", 'rb') as f:
+-    features_entity_TFIDF = pickle.load(f)
+-with open(datapath+"features_entity_index_desc.pkl", 'rb') as f:
+-    features_entity_index_desc = pickle.load(f)
++if ENTITIES != 'none':
++    with open(datapath+"features_entity_descBOW.pkl", 'rb') as f:
++        features_entity_BOW = pickle.load(f)
++    with open(datapath+"features_entity_descTFIDF.pkl", 'rb') as f:
++        features_entity_TFIDF = pickle.load(f)
++    with open(datapath+"features_entity_index_desc.pkl", 'rb') as f:
++        features_entity_index_desc = pickle.load(f)
++else:  # CCG: 'w/o entity' mode - build_features.py builds no entity features (the graph has no entities)
++    features_entity_BOW = features_entity_TFIDF = spr.csr_matrix((0, 0))
++    features_entity_index_desc = []
+ 
+ feature = features_TFIDF
+ features_index = features_index_BOWTFIDF
+@@ -191,7 +197,7 @@
+ 
+ # build feature data
+ gnodes = set(g.nodes())
+-print(gnodes, mapindex)
++print(len(gnodes), len(mapindex))  # CCG: I/O - the official printed the whole node set and mapping (MBs of log)
+ with open(outpath + 'train.map', 'w') as f:
+     f.write('\n'.join([str(mapindex[i]) for i in train if i in gnodes]))
+ with open(outpath + 'vali.map', 'w') as f:
+@@ -206,70 +212,47 @@
+     node_with_feature = set()
+     DEBUG = False
+     
++    # CCG: memory - the official wrote every feature row densely as tab-separated text (N x V floats: ~10^9
++    # values, many GB, for dbpedia_lt) and load_data() parsed it into dense arrays. The same rows (same nodes, same
++    # order: the insertion order of the official `content` dicts; same values: the float64 TF-IDF / LDA matrices,
++    # cast to float32 by the patched load_data() as np.array(..., dtype=np.float32) did) are saved as a sparse .npz
++    # per node type: ids (= mapindex), CSR arrays and the last column of the official file (category / 'entity' /
++    # 'topic'). DEBUG and flag_zero are False in the official code.
++    def save_content(type_name, names, mx, cats):
++        mx = spr.csr_matrix(mx)
++        np.savez_compressed(outpath + '{}.content.{}.npz'.format(DATASETS, type_name),
++                            ids=np.array([mapindex[n] for n in names], dtype=np.int64),
++                            data=mx.data, indices=mx.indices, indptr=mx.indptr, shape=np.array(mx.shape),
++                            labels=np.array(cats, dtype=str))
++        node_with_feature.update(names)
++        return len(names)
++
+     # text node
+-    content = dict()
+-    for i in tqdm(range(textShape[0])):
+-        ind = features_index[i]
+-        if (ind) not in text_nodes:
+-            continue
+-        content[ind] = feature[i, :].toarray()[0].tolist()  # 
+-        if DEBUG:
+-            content[ind] = feature[i, :10].toarray()[0].tolist()
+-        if flag_zero:
+-            entityFlen = entityShape[1]
+-            content[ind] += [0] * (entityFlen + topic_word.shape[1])
++    rows = [i for i in tqdm(range(textShape[0])) if features_index[i] in text_nodes]
++    names = [features_index[i] for i in rows]
++    cats = dict()
+     with open(datapath + '{}.txt'.format(DATASETS), 'r') as f:
+         for line in tqdm(f):
+             ind, cat = line.strip('\n').split('\t')[:2]
+             ind = (ind)
+             if ind not in text_nodes:
+                 continue
+-            content[ind] += [cat]
+-            alllen = len(content[ind])
+-    with open(outpath + '{}.content.text'.format(DATASETS), 'w') as f:
+-        for ind in tqdm(content):
+-            f.write(str(mapindex[ind]) + '\t' + '\t'.join(map(str, content[ind])) + '\n')
+-            node_with_feature.add(ind)
+-    cache = len(content)
+-    print("共{}个文本".format(len(content)))
++            cats[ind] = cat
++    cache = save_content('text', names, feature[rows], [cats[n] for n in names])
++    print("共{}个文本".format(len(names)))
+ 
+     # entity node
+-    content = dict()
+-    for i in tqdm(range(entityShape[0])):
+-        name = features_entity_index[i]
+-        if name not in entity_nodes:
+-            continue
+-        content[name] = entityF[i, :].toarray()[0].tolist() + ['entity']
+-        if flag_zero:
+-            content[name] = [0] * textShape[1] + content[name] + [0] * topic_word.shape[1] + ['entity']
+-    with open(outpath + '{}.content.entity'.format(DATASETS), 'w') as f:
+-        for ind in tqdm(content):
+-            f.write(str(mapindex[ind]) + '\t' + '\t'.join(map(str, content[ind])) + '\n')
+-            node_with_feature.add(ind)
+-    cache += len(content)
+-    print("共{}个实体".format(len(content)))
++    rows = [i for i in tqdm(range(entityShape[0])) if features_entity_index[i] in entity_nodes]
++    names = [features_entity_index[i] for i in rows]
++    mx = entityF[rows] if rows else spr.csr_matrix((0, entityShape[1]))
++    cache += save_content('entity', names, mx, ['entity'] * len(names))
++    print("共{}个实体".format(len(names)))
+ 
+     # topic node
+-    content = dict()
+-    for i in range(topic_num):
+-        #         zero_num = textShape[1] + entityFlen - topic_num
+-        topicName = topics[i]
+-        if topicName not in topic_nodes:
+-            continue
+-        one_hot = [0] * topic_num
+-        one_hot[i] = 1
+-        content[topicName] = one_hot
+-        content[topicName] = topic_word[i].tolist() + ['topic']
+-        if flag_zero:
+-            zero_num = textShape[1] + entityFlen
+-            content[topicName] = [0] * zero_num + content[topicName] + ['topic']
+-
+-    with open(outpath + '{}.content.topic'.format(DATASETS), 'w') as f:
+-        for ind in tqdm(content):
+-            f.write(str(mapindex[ind]) + '\t' + '\t'.join(map(str, content[ind])) + '\n')
+-            node_with_feature.add(ind)
+-    cache += len(content)
+-    print("共{}个主题".format(len(content)))
++    rows = [i for i in range(topic_num) if topics[i] in topic_nodes]
++    names = [topics[i] for i in rows]
++    cache += save_content('topic', names, topic_word[rows], ['topic'] * len(names))
++    print("共{}个主题".format(len(names)))
+ 
+     print(cache, len(mapindex))
+     print("nodes with features:", len(node_with_feature))
+diff -u a/build_features.py b/build_features.py
+--- a/build_features.py
++++ b/build_features.py
+@@ -12,7 +12,9 @@
+ from utils import sample, preprocess_corpus_notDropEntity, load_stopwords
+ 
+ import jieba
+-DATASETS = 'example'
++# CCG: I/O - dataset / entity mode chosen by the adapter through env vars instead of editing this line.
++DATASETS = os.environ.get('HGAT_DATASET', 'example')
++ENTITIES = os.environ.get('HGAT_ENTITIES', 'tagme')
+ 
+ 
+ 
+@@ -43,13 +45,17 @@
+                         cnt += 1
+                     else:
+                         print('error')
++                        # CCG: compat - a title with two descriptions would add a corpus row without an index
++                        # row (all later rows misaligned, IndexError in build_data.py): keep the first description.
++                        continue
+                     content = tokenize(desc)
+                     content = ' '.join([ word.lower() for word in content if word.isalpha() ])
+                     corpus.append(content)
+ 
+     print(len(corpus), len(entityIndex))
+ 
+-    vectorizer = CountVectorizer(min_df = 10, stop_words=stopwords)
++    # CCG: compat - list(stopwords): scikit-learn >= 1.2 rejects a set (0.24 converts either to a frozenset).
++    vectorizer = CountVectorizer(min_df = 10, stop_words=list(stopwords))
+     X = vectorizer.fit_transform(corpus)
+     print("Entity feature shape: ", X.shape)
+     transformer = TfidfTransformer()
+@@ -118,7 +124,7 @@
+                         stopwords=stopwords, involved_entity=involved_entity)
+     print("text feature transforming...")
+ 
+-    vectorizer = CountVectorizer(min_df=10 if DATASETS != "example" else 0, stop_words=stopwords)
++    vectorizer = CountVectorizer(min_df=10 if DATASETS != "example" else 0, stop_words=list(stopwords))  # CCG: compat (see above)
+     X = vectorizer.fit_transform(corpus)
+ 
+     with open(datapath + 'TextBoW_model.pkl', 'wb') as f:
+@@ -156,7 +162,8 @@
+     catelist = []
+     with open('{}{}.txt'.format(datapath, DATASETS), 'r', encoding='utf8') as f:
+         for line in f:
+-            ind, cate, content = line.strip().split('\t')
++            # CCG: compat - strip('\n') as the other readers: strip() + split broke on an empty document.
++            ind, cate, content = line.strip('\n').split('\t')
+             idxlist.append(ind)
+             corpus.append(content)
+             catelist.append(cate)
+@@ -174,10 +181,11 @@
+ 
+     if train:
+         alpha, beta = 0.1, 0.1
++        # CCG: protocol - random_state=0: the pre-processing is shared by all training seeds (official: unseeded).
+         lda = LatentDirichletAllocation(n_components=TopicNum, max_iter=1200,
+                                         learning_method='batch', n_jobs=-1,
+                                         doc_topic_prior=alpha, topic_word_prior=beta,
+-                                        verbose=1,
++                                        verbose=1, random_state=0,
+                                         )
+         lda_feature = lda.fit_transform(X)
+         with open(datapath + 'lda_model.pkl', 'wb') as f:
+@@ -199,6 +207,7 @@
+ if __name__ == '__main__':
+     stopwords = load_stopwords()
+ 
+-    build_entity_feature_with_description(datapath, stopwords=stopwords)
++    if ENTITIES != 'none':  # CCG: 'w/o entity' mode has no entity nodes (and no wikiAbstract files)
++        build_entity_feature_with_description(datapath, stopwords=stopwords)
+     build_text_feature(datapath, DATASETS, stopwords=stopwords)
+     build_topic_feature_sklearn(datapath, DATASETS, stopwords=stopwords, train=True)
+\ No newline at end of file
+diff -u a/build_network.py b/build_network.py
+--- a/build_network.py
++++ b/build_network.py
+@@ -1,6 +1,7 @@
+ #!/user/bin/env python
+ # -*- coding: utf-8 -*-
+ 
++import os  # CCG: I/O (HGAT_DATASET below)
+ import networkx
+ import json
+ import pickle
+@@ -9,7 +10,8 @@
+ 
+ from utils import sample
+ 
+-DATASETS = 'example'
++# CCG: I/O - dataset chosen by the adapter through an env var instead of editing this line.
++DATASETS = os.environ.get('HGAT_DATASET', 'example')
+ 
+ NumOfTrainTextPerClass = 2
+ TOPK = 10
+@@ -18,7 +20,9 @@
+ rootpath = './'
+ datapath = rootpath + 'data/{}/'.format(DATASETS)
+ g = networkx.Graph()
+-train, vali, test, alltext = sample(datapath=datapath, DATASETS=DATASETS, resample=True,
++# CCG: protocol - keep our train/validation/test split (train.list/vali.list/test.list written by the adapter);
++# resample=True would redraw NumOfTrainTextPerClass texts per class. With resample=False, sample() only reads them.
++train, vali, test, alltext = sample(datapath=datapath, DATASETS=DATASETS, resample=False,
+                                     trainNumPerClass=NumOfTrainTextPerClass)
+ 
+ # load text-entity
+@@ -52,43 +56,66 @@
+             continue
+         if ind not in g.nodes():
+             g.add_node(ind)
+-        g.node[ind]['type'] = cate
++        g.nodes[ind]['type'] = cate  # CCG: compat - Graph.node was removed in networkx 2.4
+ 
+ 
+-# load similarities between entities
+-print("loading Gensim.word2vec. ")
+-model = gensim.models.Word2Vec.load(rootpath+'data/word2vec/word2vec_gensim_5')
+-print("word2vec model done.")
++# CCG: runtime - the official double loop (replaced here) called model.wv.similarity for all E*(E-1) ordered
++# entity pairs in Python (E ~ 10^4-10^5 entities on our datasets: 10^8-10^10 calls). entity_similarity_edges() computes
++# the same cosine similarities (gensim: dot(unitvec(v1), unitvec(v2)), float32) block-wise with numpy and returns the
++# same edge list in the same order (identical up to float32 rounding), including the official reuse of `i` in the
++# top-K loop: top-K edges are attached to el[0], el[1], ... instead of el[i]; they have sim < SIM_MIN (they may also
++# overwrite the sim of an existing edge, as in the official code) and build_data.py drops edges with sim < 0.5.
++# Pairs with a key missing from the word2vec vocabulary are skipped, as the official try/except did. The word2vec
++# model is only loaded when there are entities (there are none in the adapter's 'w/o entity' mode).
++def entity_similarity_edges(el, wv, sim_min, topK, block=256):
++    import numpy as np
++    keys = [e.lower().strip(')') for e in el]
++    ok = [i for i, k in enumerate(keys) if k in wv]
++    n = len(ok)
++    edges = []
++    if n == 0:
++        return edges, 0, len(el) * (len(el) - 1)
++    V = np.stack([np.asarray(wv[keys[i]], dtype=np.float32) for i in ok])
++    norms = np.linalg.norm(V, axis=1)
++    scale = np.ones_like(norms)
++    scale[norms > 0] = (1.0 / norms[norms > 0].astype(np.float64)).astype(np.float32)  # gensim unitvec
++    U = V * scale[:, None]
++    for b0 in tqdm(range(0, n, block), desc="ent-ent: "):
++        S = np.dot(U[b0:b0 + block], U.T)
++        for r in range(S.shape[0]):
++            a = b0 + r
++            i = ok[a]
++            sims = S[r]
++            ge = sims >= sim_min
++            ge[a] = False  # j == i is skipped
++            for p in np.flatnonzero(ge):
++                edges.append((el[i], el[ok[p]], {'sim': sims[p]}))
++            topKleft = topK - int(ge.sum())
++            lt = np.flatnonzero(sims < sim_min)
++            lt = lt[lt != a]
++            k = min(max(topKleft, 0), len(lt))
++            if k == 0:
++                continue
++            lt_s = sims[lt]
++            cand = np.arange(len(lt))
++            if k < len(lt):  # candidates: every value >= the k-th largest (ties kept, in j order)
++                thr = lt_s[np.argpartition(-lt_s, k - 1)[:k]].min()
++                cand = np.flatnonzero(lt_s >= thr)
++            top = cand[np.argsort(-lt_s[cand], kind='stable')][:k]  # = sorted(simList, reverse=True)[:k]
++            for kk, q in enumerate(top):
++                edges.append((el[kk], el[ok[lt[q]]], {'sim': lt_s[q]}))
++    return edges, n * (n - 1), len(el) * (len(el) - 1) - n * (n - 1)
++
+ 
+-# topK + 阈值
+-sim_min = SIM_MIN
+-topK = TOPK
+ el = list(entitySet)
+ entity_edge = []
+-cnt_no = 0
+-cnt_yes = 0
+-cnt = 0
+-for i in tqdm(range(len(el)), desc="ent-ent: "):
+-    simList = []
+-    topKleft = topK
+-    for j in range(len(el)):
+-        if i == j:
+-            continue
+-        cnt += 1
+-        try:
+-            sim = model.wv.similarity(el[i].lower().strip(')'), el[j].lower().strip(')'))
+-            cnt_yes += 1
+-            if sim >= sim_min:
+-                entity_edge.append( (el[i], el[j], {'sim': sim}) )
+-                topKleft -= 1
+-            else:
+-                simList.append( (sim, el[j]) )
+-        except Exception as e:
+-            cnt_no += 1
+-    simList = sorted(simList, key=(lambda x: x[0]), reverse=True)
+-    for i in range(min(max(topKleft, 0), len(simList))):
+-        entity_edge.append( (el[i], simList[i][1], {'sim': simList[i][0]}) )
+-print(cnt_yes, cnt_no)
++if len(el) > 0:
++    # load similarities between entities
++    print("loading Gensim.word2vec. ")
++    model = gensim.models.Word2Vec.load(rootpath+'data/word2vec/word2vec_gensim_5')
++    print("word2vec model done.")
++    entity_edge, cnt_yes, cnt_no = entity_similarity_edges(el, model.wv, SIM_MIN, TOPK)
++    print(cnt_yes, cnt_no)
+ 
+ g.add_edges_from(entity_edge)
+ 
+diff -u a/model/code/layers.py b/model/code/layers.py
+--- a/model/code/layers.py
++++ b/model/code/layers.py
+@@ -158,6 +158,14 @@
+         N = h.size()[0]
+         M = g.size()[0]
+ 
++        if 'sparse' in adj.type():
++            # CCG: memory - the official sparse-adj branch below materialises dense N x M matrices (e1, e2, e,
++            # zero_vec, adj.to_dense(), attention: ~6 x 1.4 GB for the 18.8k x 18.8k text block of 20ng, ~17 GB each
++            # for dbpedia_lt). The same attention is computed on the non-zeros of adj only. Math unchanged: entries
++            # outside adj get exp(-9e15 - rowmax) == 0 in the official softmax (all non-zeros of the normalised
++            # adjacency are > 0), rows without neighbours are zeroed by their row sum 0 in both versions.
++            return self._sparse_forward(h, g, adj)
++
+         e1 = torch.matmul(h, self.a1).repeat(1, M)
+         e2 = torch.matmul(g, self.a2).repeat(1, N).t()
+         e = e1 + e2  
+@@ -181,5 +189,46 @@
+         h_prime = torch.matmul(attention, g)
+ 
+         return h_prime
+-    
+-        
++
++    def _sparse_forward(self, h, g, adj):
++        # CCG: memory - edge-wise form of the official computation (see forward()).
++        N = h.size()[0]
++        adj = adj.coalesce()
++        row, col = adj.indices()
++        val = adj.values()
++        e = self.leakyrelu(torch.matmul(h, self.a1).view(-1)[row] + torch.matmul(g, self.a2).view(-1)[col])
++        with torch.no_grad():  # softmax is shift invariant: the row max only stabilises exp, as in F.softmax
++            e_max = torch.full((N,), float('-inf'), device=e.device, dtype=e.dtype)
++            e_max = e_max.scatter_reduce(0, row, e, reduce='amax', include_self=True)
++        ex = torch.exp(e - e_max[row])
++        attention = ex / torch.zeros(N, device=e.device, dtype=e.dtype).index_add(0, row, ex)[row]
++        rowsum = torch.zeros(N, device=val.device, dtype=val.dtype).index_add(0, row, val)  # adj_dense.sum(1)
++        attention = torch.mul(attention, rowsum[row])
++        attention = torch.add(attention * self.gamma, val * (1 - self.gamma))
++        return _EdgeSpmm.apply(row, col, attention, N, g)  # = torch.matmul(attention, g)
++
++
++class _EdgeSpmm(torch.autograd.Function):
++    """CCG: memory - out = A @ b for the sparse A = (row, col, values) with gradients for values (edge-wise, in
++    chunks) and b (transposed sparse product); torch.sparse.mm's own backward may form a dense N x M gradient."""
++
++    @staticmethod
++    def forward(ctx, row, col, values, n, b):
++        ctx.save_for_backward(row, col, values, b)
++        ctx.n = n
++        a = torch.sparse_coo_tensor(torch.stack([row, col]), values, (n, b.shape[0]))
++        return torch.sparse.mm(a, b)
++
++    @staticmethod
++    def backward(ctx, grad):
++        row, col, values, b = ctx.saved_tensors
++        grad_values = grad_b = None
++        if ctx.needs_input_grad[2]:
++            grad_values = torch.empty_like(values)
++            step = 1 << 16
++            for s in range(0, row.numel(), step):
++                grad_values[s:s + step] = (grad[row[s:s + step]] * b[col[s:s + step]]).sum(1)
++        if ctx.needs_input_grad[4]:
++            at = torch.sparse_coo_tensor(torch.stack([col, row]), values, (b.shape[0], ctx.n))
++            grad_b = torch.sparse.mm(at, grad)
++        return None, None, grad_values, None, grad_b
+diff -u a/model/code/train.py b/model/code/train.py
+--- a/model/code/train.py
++++ b/model/code/train.py
+@@ -21,18 +21,20 @@
+ from models import HGAT
+ import os, gc, sys
+ from print_log import Logger
++# CCG: protocol - shared selection / output helpers (validation-only checkpoint choice, saved probabilities).
++sys.path.append(os.environ.get('GNN_COMMON_DIR', ''))
++from common import Selector, scores_to_probs
++
++# CCG: I/O - no log/, model/, embeddings/ dirs in the shared work dir (concurrent seeds would overwrite each
++# other's files); the log goes to stdout, the selected epoch's probabilities to --out_dir. The GPU is the one given by
++# the caller's CUDA_VISIBLE_DEVICES (official: hard-coded "2").
+ 
+-logdir = "log/"
+-savedir = 'model/'
+-embdir = 'embeddings/'
+-makedirs([logdir, savedir, embdir])
+-
+-os.environ["CUDA_VISIBLE_DEVICES"] = "2"
+-
+-write_embeddings = True
++write_embeddings = False
+ HOP = 2
+ 
+-dataset = 'example'
++# CCG: I/O - dataset from an env var set by the adapter (official: edit this line), so that the official
++# per-dataset LR / DP / WD branches below apply ('multi' in the name: multi-label).
++dataset = os.environ.get('HGAT_DATASET', 'example')
+ 
+ LR = 0.01 if dataset == 'snippets' else 0.005
+ DP = 0.95 if dataset in ['agnews', 'tagmynews'] else 0.8
+@@ -68,12 +70,15 @@
+                     help='Use node-level attention or not. ')
+ parser.add_argument('--type', action='store_false', default=True,
+                     help='Use type-level attention or not. ')
++# CCG: protocol / I/O - run directory for common.Selector; node types for load_data ('text,topic' = w/o entity).
++parser.add_argument('--out_dir', type=str, required=True)
++parser.add_argument('--types', type=str, default='text,topic,entity')
+ 
+ args = parser.parse_args()
+ dataset = args.dataset
+ 
+ args.cuda = not args.no_cuda and torch.cuda.is_available()
+-sys.stdout = Logger(logdir + "{}.log".format(dataset))
++# CCG: I/O - no Logger: it deleted and rewrote log/<dataset>.log in the cwd (shared by concurrent seeds).
+ 
+ np.random.seed(args.seed)
+ torch.manual_seed(args.seed)
+@@ -135,7 +140,7 @@
+               'R: %5.1f %5.1f' % (recall*100, recall_ma*100),
+               'F1: %5.1f %5.1f' % (F1*100, F1_ma*100),
+               end="")
+-        return ER, report
++        return np.float64(ER), report  # CCG: compat - scikit-learn >= 1.x returns Python floats (no .item())
+     else:
+         y_list = y_list.numpy()
+         preds_probs = preds_list.detach().numpy()
+@@ -150,7 +155,7 @@
+               'R: %5.1f' % (recall*100),
+               'F1: %5.1f' % (F1*100),
+               end="")
+-        return ER, F1
++        return np.float64(ER), np.float64(F1)  # CCG: compat - scikit-learn >= 1.x returns Python floats
+ 
+ LOSS = margin_loss if 'multi' in dataset else nll_loss
+ 
+@@ -186,6 +191,10 @@
+         results = evaluate(output[idx_out_val], labels[idx_val])
+     print(' | time: {:.4f}s'.format(time.time() - t))
+     loss_list[epoch] = [loss_train.item()]
++    # CCG: protocol - keep the eval-mode output of the full graph: validation AND test probabilities come from
++    # this forward pass (transductive: the official test() ran the identical forward on the same inputs).
++    global eval_output
++    eval_output = (output[0] if isinstance(output, list) else output).detach()
+ 
+     if 'multi' in dataset:
+         acc_val, res_line = results
+@@ -223,7 +232,8 @@
+ 
+ 
+ path = '../data/'+ dataset +'/'
+-adj, features, labels, idx_train_ori, idx_val_ori, idx_test_ori, idx_map = load_data(path = path, dataset = dataset)
++adj, features, labels, idx_train_ori, idx_val_ori, idx_test_ori, idx_map = load_data(path = path, dataset = dataset,
++                                                                                     type_list = args.types.split(','))  # CCG: I/O
+ N = len(adj)
+ 
+ # Transductive的数据集变换
+@@ -304,6 +314,10 @@
+                     dropout=args.dropout,
+                     gamma=0.1,
+                     orphan=True,
++                    # CCG: multi-label - sigmoid outputs for the official 'multi' path: the released code kept
++                    # log_softmax (sigmoid=False) under the margin loss (targets 0.9 / 0.1) and the 0.5 threshold, which
++                    # a log-probability can never reach. Single-label: log_softmax + NLL, unchanged.
++                    sigmoid='multi' in dataset,
+                  )
+ 
+ 
+@@ -319,55 +333,38 @@
+     # Train model
+     t_total = time.time()
+     vali_max = [0, [0, 0], -1]
+-
++    # CCG: protocol - the checkpoint is chosen by common.Selector on validation macro-F1 after every epoch (ties
++    # keep the earlier epoch) and the validation / test probabilities of that epoch are saved (single-label: softmax
++    # over the nclass label columns of the log_softmax output, i.e. without the orphan columns; multi-label: sigmoid
++    # outputs). The official rule (best validation accuracy, strict improvement) is only recorded; the official fixed
++    # number of epochs (no early stopping) is kept. No per-epoch test evaluation: test() is not called, no model /
++    # embedding files are written.
++    multi = 'multi' in dataset
++    nclass = labels.shape[1]
++
++    def to_probs(out):
++        out = out[:, :nclass].cpu().numpy()
++        return out if multi else scores_to_probs(out, True)
++
++    selector = Selector(args.out_dir, labels[idx_val].cpu().numpy().astype(np.float32), not multi,
++                        official_selection="epoch with the best validation accuracy (multi-label: exact-match ratio "
++                                           "of arg-max-forced + p >= 0.5 decisions), strict improvement, over a fixed "
++                                           "300 epochs; test reported at that epoch",
++                        n_test=len(idx_test),
++                        extra=dict(hgat_dataset=dataset, types=args.types, lr=args.lr, dropout=args.dropout,
++                                   weight_decay=args.weight_decay, hidden=args.hidden, epochs=args.epochs, seed=args.seed,
++                                   output='sigmoid' if multi else 'log_softmax',
++                                   loss='official margin loss (m+ 0.9, m- 0.1, lambda 0.25)' if multi else 'NLL'))
+ 
+     for epoch in range(args.epochs):
+         vali_acc, vali_f1 = train(epoch,
+                          input_adj_train, input_features_train, idx_out_train, idx_train,
+                          input_adj_val, input_features_val, idx_out_val, idx_val)
+-        test_acc, test_f1 = test(epoch,
+-                        input_adj_test, input_features_test, idx_out_test, idx_test)
+         if vali_acc > vali_max[0]:
+-            vali_max = [vali_acc, (test_acc, test_f1), epoch+1]
+-            with open(savedir + "{}.pkl".format(dataset), 'wb') as f:
+-                pkl.dump(model, f)
+-
+-            if write_embeddings:
+-                makedirs([embdir])
+-                with open(embdir + "{}.emb".format(dataset), 'w') as f:
+-                    for i in model.emb.tolist():
+-                        f.write("{}\n".format(i))
+-                with open(embdir + "{}.emb2".format(dataset), 'w') as f:
+-                    for i in model.emb2.tolist():
+-                        f.write("{}\n".format(i))
++            vali_max = [vali_acc, None, epoch+1]
++        selector.update(epoch + 1, to_probs(eval_output[idx_out_val]), lambda: to_probs(eval_output[idx_out_test]),
++                        loss_train=loss_list[epoch][0], val_acc=vali_acc)
+ 
+     print("Optimization Finished!")
+     print("Total time elapsed: {:.4f}s".format(time.time() - t_total))
+-    if 'multi' in dataset:
+-        print("The best result is ACC: {0:.4f}, where epoch is {2}\n{1}\n".format(
+-            vali_max[1][0],
+-            vali_max[1][1],
+-            vali_max[2]))
+-    else:
+-        print("The best result is: ACC: {0:.4f} F1: {1:.4f}, where epoch is {2}\n\n".format(
+-            vali_max[1][0],
+-            vali_max[1][1],
+-            vali_max[2]))
+-    FINAL_RESULT.append(list(vali_max))
+-
+-print("\n")
+-for i in range(len(FINAL_RESULT)):
+-    if 'multi' in dataset:
+-        print("{0}:\tvali:  {1:.5f}\ttest:  ACC: {2:.4f}, epoch={4}.\n{3}".format(
+-            i,
+-            FINAL_RESULT[i][0],
+-            FINAL_RESULT[i][1][0],
+-            FINAL_RESULT[i][1][1],
+-            FINAL_RESULT[i][2]))
+-    else:
+-        print("{}:\tvali:  {:.5f}\ttest:  ACC: {:.4f} F1: {:.4f}, epoch={}".format(
+-                        i,
+-            FINAL_RESULT[i][0],
+-            FINAL_RESULT[i][1][0],
+-            FINAL_RESULT[i][1][1],
+-            FINAL_RESULT[i][2]))
+\ No newline at end of file
++    selector.finish(epochs_run=args.epochs, official_rule_epoch=vali_max[2], official_rule_val_acc=vali_max[0])
+\ No newline at end of file
+diff -u a/model/code/utils.py b/model/code/utils.py
+--- a/model/code/utils.py
++++ b/model/code/utils.py
+@@ -6,13 +6,16 @@
+ import os
+ 
+ 
+-def load_data(path="../data/citeseer/", dataset="citeseer"):
++def load_data(path="../data/citeseer/", dataset="citeseer", type_list=None):
+     print('Loading {} dataset...'.format(dataset))
+     features_block = False  # concatenate the feature spaces or not
+     
+     MULTI_LABEL = 'multi' in dataset
+     
+-    type_list = ['text', 'topic', 'entity']
++    # CCG: I/O - node types are a parameter (README: "change type_list in load_data()"); default = official.
++    # The adapter's 'w/o entity' mode passes ['text', 'topic'].
++    if type_list is None:
++        type_list = ['text', 'topic', 'entity']
+     type_have_label = 'text'
+ 
+     features_list = []
+@@ -24,31 +27,29 @@
+         print(path)
+         print(dataset)
+         print(type_name)
+-        indexes, features, labels = [], [], []
+-        with open("{}{}.content.{}".format(path, dataset, type_name)) as f:
+-            for line in tqdm(f):
+-                cache = line.strip().split('\t')
+-                indexes.append(np.array(cache[0], dtype=int))
+-                features.append(np.array(cache[1:-1], dtype=np.float32))
+-                labels.append(np.array([cache[-1]], dtype=str) )
+-            features = np.stack(features)
+-            features = normalize(features)
+-            if not features_block:
+-                features = torch.FloatTensor(np.array(features))
+-                features = dense_tensor_to_sparse(features)
++        # CCG: memory - read the sparse .npz written by the patched build_data.py instead of the dense
++        # tab-separated file (N x V floats): same ids, rows and last column; values cast to float32 as
++        # np.array(cache[1:-1], dtype=np.float32) did; same row normalisation, kept sparse (the official code made the
++        # normalised dense matrix sparse right afterwards with dense_tensor_to_sparse).
++        with np.load("{}{}.content.{}.npz".format(path, dataset, type_name)) as f:
++            indexes = f['ids']
++            features = sp.csr_matrix((f['data'], f['indices'], f['indptr']),
++                                     shape=tuple(f['shape'])).astype(np.float32)
++            labels = f['labels'].reshape(-1, 1)
++        features = normalize(features)
++        if not features_block:
++            features = sparse_mx_to_torch_sparse_tensor(features)
+ 
+-            features_list.append(features)
++        features_list.append(features)
+ 
+         if type_name == type_have_label:
+-            labels = np.stack(labels)
+-            if not MULTI_LABEL:
+-                labels = encode_onehot(labels)
+-            else:
+-                labels = multi_label(labels)
++            # CCG: protocol - single-label data also comes as 0/1 vectors in our label order (written by the
++            # adapter); encode_onehot() ordered the columns by set() iteration order.
++            labels = multi_label(labels)
+             Labels = torch.LongTensor(labels)
+             print("label matrix shape: {}".format(Labels.shape))
+ 
+-        idx = np.stack(indexes)
++        idx = indexes
+         for i in idx:
+             idx2type[type_name].add(i)
+         idx_map = {j: i for i, j in enumerate(idx)}
+@@ -76,55 +77,39 @@
+     edges_unordered = np.genfromtxt("{}{}.cites".format(path, dataset),
+                                     dtype=np.int32)
+ 
+-    adj_all = sp.lil_matrix(np.zeros((len_all, len_all)), dtype=np.float32)
+-
++    # CCG: memory - the official adj_all = sp.lil_matrix(np.zeros((len_all, len_all))) is a dense N x N array
++    # (N = texts + entities + topics; ~30 GB at N = 6*10^4) filled block by block from Python loops over all edges.
++    # The same matrix is assembled sparsely: for t1 == t2 a cites line (a, b) counts 1 at (a, b) of block (t1, t1);
++    # for t1 != t2 it counts 1 at (a, b) and at (b, a) (official block (t1, t2) and its transpose); lines touching a
++    # node without features of a listed type are ignored; duplicates add up (coo). Then max(A, A^T), which is the
++    # official A + A^T.multiply(A^T > A) - A.multiply(A^T > A), + I and the official normalize_adj().
++    edges_unordered = edges_unordered.reshape(-1, 2).astype(np.int64)
++    offsets = np.cumsum([0] + len_list)
++    n_ids = int(max([edges_unordered.max() + 1 if len(edges_unordered) else 0] +
++                    [max(m) + 1 for m in idx_map_list if len(m)]))
++    gid = np.full(n_ids, -1, dtype=np.int64)  # node id -> row of adj_all
++    tid = np.full(n_ids, -1, dtype=np.int64)  # node id -> position in type_list
+     for i1 in range(len(type_list)):
+-        for i2 in range(len(type_list)):
+-            t1, t2 = type_list[i1], type_list[i2]
+-            if i1 == i2:
+-                edges = []
+-                for edge in edges_unordered:
+-                    if (edge[0] in idx2type[t1] and edge[1] in idx2type[t2]):
+-                        edges.append([idx_map_list[i1].get(edge[0]), idx_map_list[i2].get(edge[1])])
+-                edges = np.array(edges)
+-                if len(edges) > 0:
+-                    adj = sp.coo_matrix((np.ones(edges.shape[0]), (edges[:, 0], edges[:, 1])),
+-                                        shape=(type2len[t1], type2len[t2]), dtype=np.float32)
+-                else:
+-                    adj = sp.coo_matrix((type2len[t1], type2len[t2]), dtype=np.float32)
+-                adj_all[sum(len_list[:i1]): sum(len_list[:i1 + 1]),
+-                        sum(len_list[:i2]): sum(len_list[:i2 + 1])] = adj.tolil()
+-
+-            elif i1 < i2:
+-                edges = []
+-                for edge in edges_unordered:
+-                    if (edge[0] in idx2type[t1] and edge[1] in idx2type[t2]):
+-                        edges.append([idx_map_list[i1].get(edge[0]), idx_map_list[i2].get(edge[1])])
+-                    elif (edge[1] in idx2type[t1] and edge[0] in idx2type[t2]):
+-                        edges.append([idx_map_list[i1].get(edge[1]), idx_map_list[i2].get(edge[0])])
+-                edges = np.array(edges)
+-                if len(edges) > 0:
+-                    adj = sp.coo_matrix((np.ones(edges.shape[0]), (edges[:, 0], edges[:, 1])),
+-                                        shape=(type2len[t1], type2len[t2]), dtype=np.float32)
+-                else:
+-                    adj = sp.coo_matrix((type2len[t1], type2len[t2]), dtype=np.float32)
+-
+-                adj_all[
+-                    sum(len_list[:i1]): sum(len_list[:i1 + 1]),
+-                    sum(len_list[:i2]): sum(len_list[:i2 + 1])] = adj.tolil()
+-                adj_all[
+-                    sum(len_list[:i2]): sum(len_list[:i2 + 1]),
+-                    sum(len_list[:i1]): sum(len_list[:i1 + 1])] = adj.T.tolil()
+-
+-    adj_all = adj_all + adj_all.T.multiply(adj_all.T > adj_all) - adj_all.multiply(adj_all.T > adj_all)
+-    adj_all = normalize_adj(adj_all + sp.eye(adj_all.shape[0]))
++        ids = np.array(list(idx_map_list[i1].keys()), dtype=np.int64)
++        gid[ids] = offsets[i1] + np.array(list(idx_map_list[i1].values()), dtype=np.int64)
++        tid[ids] = i1
++    ea, eb = edges_unordered[:, 0], edges_unordered[:, 1]
++    keep = (tid[ea] >= 0) & (tid[eb] >= 0)
++    ea, eb = ea[keep], eb[keep]
++    cross = tid[ea] != tid[eb]
++    rows = np.concatenate([gid[ea], gid[eb][cross]])
++    cols = np.concatenate([gid[eb], gid[ea][cross]])
++    adj_all = sp.coo_matrix((np.ones(len(rows), dtype=np.float32), (rows, cols)),
++                            shape=(len_all, len_all)).tocsr()
++    adj_all = adj_all.maximum(adj_all.T)
++    adj_all = normalize_adj(adj_all + sp.eye(adj_all.shape[0])).tocsr()
+ 
+     for i1 in range(len(type_list)):
+         for i2 in range(len(type_list)):
+             adj_list[i1][i2] = sparse_mx_to_torch_sparse_tensor(
+                 adj_all[sum(len_list[:i1]): sum(len_list[:i1 + 1]),
+                         sum(len_list[:i2]): sum(len_list[:i2 + 1])]
+-            )
++            ).coalesce()  # CCG: memory - the sparse node-level attention (layers.py) reads coalesced indices
+ 
+     print("Num of edges: {}".format(len( adj_all.nonzero()[0] )))
+     idx_train, idx_val, idx_test = load_divide_idx(path, idx_map_list[0])
+diff -u a/tagMe.py b/tagMe.py
+--- a/tagMe.py
++++ b/tagMe.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env python
+ # -*- coding: utf-8 -*-
++import os  # CCG: I/O (TAGME_TOKEN below)
+ import time
+ import json
+ import requests
+@@ -14,6 +15,8 @@
+     url = 'https://tagme.d4science.org/tagme/tag'
+     # token = '14a339a1-6913-4e8a-bff3-da6ae4459381-843339462'
+     token = 'fe4df7bf-ab75-4efb-aa1c-551afaa65cd3-843339462'
++    # CCG: I/O - the README warns this personal token "may be invalid in the future": overridable by env var.
++    token = os.environ.get('TAGME_TOKEN', token)
+     para = {'lang': 'en',
+            'gcube-token': token,
+            'text': text,
+@@ -29,7 +32,10 @@
+         'Accept-Language': 'zh-CN,zh;q=0.9',
+         'Cookie': '_ga=GA1.2.827175290.1544765315; _gid=GA1.2.121830695.1544765315',
+     }
+-    response = requests.get(url+'?lang=en&gcube-token='+token+'&text='+text, headers=headers, timeout=10)
++    # CCG: I/O - send the official `para` dict URL-encoded; the official string concatenation put the raw text
++    # into the URL, so '#', '&', '+', '%' in a document truncated or corrupted the query. The adapter (adapter.py)
++    # calls this function on chunks of <= 3,000 URL-encoded bytes (GET request line limit) and caches the results.
++    response = requests.get(url, params=para, headers=headers, timeout=10)
+     try:
+         return json.loads(response.text)['annotations']
+     except:

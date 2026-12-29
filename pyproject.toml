@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccg"
+version = "1.0.0"
+description = "Causal Invariance and Counterfactual Learning Driven Cooperative Game for Multi-Label Classification"
+authors = [
+    {name = "Yijia Fan"},
+    {name = "Jusheng Zhang"},
+    {name = "Kaitong Cai"},
+    {name = "Jing Yang"},
+    {name = "Keze Wang"},
+]
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "transformers>=4.56,<5",
+    "huggingface_hub>=0.24",
+    "safetensors>=0.4",
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "scikit-learn>=1.3",
+    "nltk>=3.8",
+    "sentencepiece>=0.1.99",
+    "sacremoses>=0.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::UserWarning",
+]

@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# prepared datasets, downloads, baseline environments and checkpoints (repository root only)
+data/*
+work/*
+checkpoints/*
+*.pt
+*.safetensors
+
+# large run outputs (predictions are in the CCG-artifacts dataset; resumable checkpoints)
+runs/**/*_probs.npy
+runs/**/ckpt/
+runs/**/stdout.log

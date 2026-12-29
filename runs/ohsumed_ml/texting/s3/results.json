@@ -1,0 +1,73 @@
+{
+  "dataset": "ohsumed_ml",
+  "method": "texting",
+  "setting": "hidden128",
+  "seed": 3,
+  "val": {
+    "map": 60.67274854413274,
+    "micro_f1": 67.94075489727663,
+    "macro_f1": 58.59520028828884,
+    "rare_f1@20": 20.085470085470085,
+    "rare_f1@30": 31.343744762862407,
+    "rare_f1@40": 39.720332175182534,
+    "rare_f1@50": 44.53332058525378
+  },
+  "test": {
+    "map": 62.11895309661137,
+    "micro_f1": 67.13758975354163,
+    "macro_f1": 60.04009433133438,
+    "rare_f1@20": 33.044100594457944,
+    "rare_f1@30": 42.65579296759872,
+    "rare_f1@40": 45.87010826088126,
+    "rare_f1@50": 49.50572626801731
+  },
+  "best_epoch": 193,
+  "epochs_run": 200,
+  "train_seconds": 877.8,
+  "sizes": {
+    "train": 5639,
+    "validation": 647,
+    "test": 7643
+  },
+  "num_labels": 23,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "best validation accuracy (>=, ties -> later epoch) over all epochs; early_stopping=-1 (off)",
+    "hyper_parameters": {
+      "learning_rate": 0.01,
+      "epochs": 200,
+      "batch_size": 4096,
+      "input_dim": 300,
+      "hidden": 128,
+      "steps": 2,
+      "dropout": 0.5,
+      "weight_decay": 0.0,
+      "early_stopping": -1,
+      "seed": 3,
+      "multilabel": true
+    },
+    "best_epoch": 193,
+    "best_val_macro_f1": 58.5952,
+    "evaluations": 200,
+    "train_seconds": 877.8,
+    "epochs_run": 200
+  },
+  "official": {
+    "paper": "Zhang et al., Every Document Owns Its Structure: Inductive Text Classification via Graph Neural Networks, ACL 2020",
+    "repo": "https://github.com/CRIPAC-DIG/TextING",
+    "commit": "afbeca7b6e35606c0973c5619e7a21680213ef73",
+    "files": [
+      "build_graph.py",
+      "inits.py",
+      "layers.py",
+      "metrics.py",
+      "models.py",
+      "remove_words.py",
+      "train.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "TextING"
+}

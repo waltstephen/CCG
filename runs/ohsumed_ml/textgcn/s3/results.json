@@ -1,0 +1,72 @@
+{
+  "dataset": "ohsumed_ml",
+  "method": "textgcn",
+  "setting": "hidden300",
+  "seed": 3,
+  "val": {
+    "map": 59.49311456508869,
+    "micro_f1": 63.67663344407531,
+    "macro_f1": 54.39210088272707,
+    "rare_f1@20": 26.405757984705353,
+    "rare_f1@30": 33.52264207527365,
+    "rare_f1@40": 37.178723340247835,
+    "rare_f1@50": 42.283483089436295
+  },
+  "test": {
+    "map": 61.48891486570168,
+    "micro_f1": 61.22961104140528,
+    "macro_f1": 54.594016730314834,
+    "rare_f1@20": 36.40793495632205,
+    "rare_f1@30": 41.461214485488526,
+    "rare_f1@40": 42.188368660017986,
+    "rare_f1@50": 44.9395587395561
+  },
+  "best_epoch": 200,
+  "epochs_run": 200,
+  "train_seconds": 1881.4,
+  "sizes": {
+    "train": 5639,
+    "validation": 647,
+    "test": 7643
+  },
+  "num_labels": 23,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "last epoch, training stops when the validation loss exceeds the mean of the previous 10 epochs (max 200 epochs)",
+    "hyper_parameters": {
+      "learning_rate": 0.02,
+      "epochs": 200,
+      "hidden1": 300,
+      "dropout": 0.5,
+      "weight_decay": 0.0,
+      "early_stopping": 200,
+      "seed": 3,
+      "multilabel": true
+    },
+    "nodes": 32680,
+    "train_docs": 5639,
+    "best_epoch": 200,
+    "best_val_macro_f1": 54.3921,
+    "evaluations": 200,
+    "train_seconds": 1881.4,
+    "epochs_run": 200
+  },
+  "official": {
+    "paper": "Yao et al., Graph Convolutional Networks for Text Classification, AAAI 2019",
+    "repo": "https://github.com/yao8839836/text_gcn",
+    "commit": "962223652e9bb164ac2d83cd09fc7b8845ce860b",
+    "files": [
+      "build_graph.py",
+      "inits.py",
+      "layers.py",
+      "metrics.py",
+      "models.py",
+      "remove_words.py",
+      "train.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "Text GCN"
+}

@@ -1,0 +1,997 @@
+{
+ "table": "Rare-F1@p (%), test, mean ± std over seeds 1-3",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "rows": [
+  {
+   "name": "RoBERTa",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/roberta/s1",
+      "20ng/roberta/s2",
+      "20ng/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      77.1498167273402,
+      77.8207165345226,
+      76.35466841621734
+     ],
+     "mean": 77.10840055936005,
+     "sd": 0.7339010461392076
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/roberta/s1",
+      "20ng/roberta/s2",
+      "20ng/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      78.76656985610573,
+      79.315612526578,
+      77.61863333833513
+     ],
+     "mean": 78.56693857367294,
+     "sd": 0.8659238292290319
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/roberta/s1",
+      "dbpedia_lt/roberta/s2",
+      "dbpedia_lt/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      92.60135260028454,
+      91.54390898318219,
+      91.8752531386536
+     ],
+     "mean": 92.00683824070677,
+     "sd": 0.5408629495069746
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/roberta/s1",
+      "dbpedia_lt/roberta/s2",
+      "dbpedia_lt/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      92.23590700127275,
+      91.25745766261872,
+      91.72268686479296
+     ],
+     "mean": 91.73868384289482,
+     "sd": 0.4894207847644199
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/roberta/s1",
+      "ohsumed_ml/roberta/s2",
+      "ohsumed_ml/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      54.12939155042967,
+      56.9244636241827,
+      55.68493961246013
+     ],
+     "mean": 55.5795982623575,
+     "sd": 1.4005104692217027
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/roberta/s1",
+      "ohsumed_ml/roberta/s2",
+      "ohsumed_ml/roberta/s3"
+     ],
+     "key": "test",
+     "values": [
+      57.15923235259548,
+      59.446631605335924,
+      58.231466055579396
+     ],
+     "mean": 58.2791100045036,
+     "sd": 1.1444436616807323
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/roberta/s1",
+      "rcv1/roberta/s2",
+      "rcv1/roberta/s3"
+     ],
+     "key": "test_50k",
+     "values": [
+      43.93282403673125,
+      42.589724915244325,
+      40.900288982158095
+     ],
+     "mean": 42.47427931137789,
+     "sd": 1.519560127106793
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/roberta/s1",
+      "rcv1/roberta/s2",
+      "rcv1/roberta/s3"
+     ],
+     "key": "test_50k",
+     "values": [
+      46.55299301678872,
+      45.566406542329695,
+      44.21292275292637
+     ],
+     "mean": 45.444107437348265,
+     "sd": 1.1748191406606587
+    }
+   ]
+  },
+  {
+   "name": "HGAT",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/hgat/s1",
+      "20ng/hgat/s2",
+      "20ng/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      79.4589651392261,
+      80.0431027730668,
+      79.34127727034871
+     ],
+     "mean": 79.61444839421387,
+     "sd": 0.37586040095036855
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/hgat/s1",
+      "20ng/hgat/s2",
+      "20ng/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      78.29145487916095,
+      78.62406637529607,
+      77.90366763991668
+     ],
+     "mean": 78.27306296479124,
+     "sd": 0.3605513574647773
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/hgat/s1",
+      "dbpedia_lt/hgat/s2",
+      "dbpedia_lt/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      0.0,
+      34.52014912925828,
+      32.137020010285134
+     ],
+     "mean": 22.219056379847803,
+     "sd": 19.27912539270301
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/hgat/s1",
+      "dbpedia_lt/hgat/s2",
+      "dbpedia_lt/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      0.0,
+      37.99878755069053,
+      39.08755661757346
+     ],
+     "mean": 25.695448056087997,
+     "sd": 22.259568563262576
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/hgat/s1",
+      "ohsumed_ml/hgat/s2",
+      "ohsumed_ml/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      7.010440474775119,
+      32.27938776227841,
+      39.7998686996871
+     ],
+     "mean": 26.36323231224688,
+     "sd": 17.17665049743014
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/hgat/s1",
+      "ohsumed_ml/hgat/s2",
+      "ohsumed_ml/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      10.84663910053614,
+      36.444989154793575,
+      42.914502018959396
+     ],
+     "mean": 30.068710091429704,
+     "sd": 16.958173812622505
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/hgat/s1",
+      "rcv1/hgat/s2",
+      "rcv1/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      2.2816371510317293,
+      25.023498133637982,
+      27.03627617759188
+     ],
+     "mean": 18.113803820753862,
+     "sd": 13.74794329916119
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/hgat/s1",
+      "rcv1/hgat/s2",
+      "rcv1/hgat/s3"
+     ],
+     "key": "test",
+     "values": [
+      3.2896950141654413,
+      29.06465977388592,
+      30.58596773821909
+     ],
+     "mean": 20.980107508756817,
+     "sd": 15.339218205377414
+    }
+   ]
+  },
+  {
+   "name": "HyperGAT",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/hypergat/s1",
+      "20ng/hypergat/s2",
+      "20ng/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      78.09090942261925,
+      77.72395684058665,
+      77.74594326209
+     ],
+     "mean": 77.85360317509863,
+     "sd": 0.20580705045471037
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/hypergat/s1",
+      "20ng/hypergat/s2",
+      "20ng/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      77.59857563888464,
+      77.98505675897422,
+      76.43740842560406
+     ],
+     "mean": 77.34034694115432,
+     "sd": 0.8054907735005332
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/hypergat/s1",
+      "dbpedia_lt/hypergat/s2",
+      "dbpedia_lt/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      45.51811179904169,
+      44.651830851642984,
+      43.9316225881746
+     ],
+     "mean": 44.70052174628643,
+     "sd": 0.7943645929076312
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/hypergat/s1",
+      "dbpedia_lt/hypergat/s2",
+      "dbpedia_lt/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      52.76163202996993,
+      52.09119429567546,
+      51.32132854577929
+     ],
+     "mean": 52.05805162380823,
+     "sd": 0.7207234970269811
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/hypergat/s1",
+      "ohsumed_ml/hypergat/s2",
+      "ohsumed_ml/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      48.18574550028514,
+      47.962246815559325,
+      45.87433921157385
+     ],
+     "mean": 47.3407771758061,
+     "sd": 1.2748796581343564
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/hypergat/s1",
+      "ohsumed_ml/hypergat/s2",
+      "ohsumed_ml/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      50.612538173782404,
+      50.31773514950595,
+      48.148841420831765
+     ],
+     "mean": 49.69303824804004,
+     "sd": 1.3454126083290259
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/hypergat/s1",
+      "rcv1/hypergat/s2",
+      "rcv1/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      27.107195577943926,
+      26.63929015771374,
+      28.00011995896698
+     ],
+     "mean": 27.248868564874883,
+     "sd": 0.6913883593279442
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/hypergat/s1",
+      "rcv1/hypergat/s2",
+      "rcv1/hypergat/s3"
+     ],
+     "key": "test",
+     "values": [
+      31.522308701511236,
+      30.99367022517677,
+      32.035991872455924
+     ],
+     "mean": 31.517323599714643,
+     "sd": 0.5211787049819123
+    }
+   ]
+  },
+  {
+   "name": "TextGCN",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/textgcn/s1",
+      "20ng/textgcn/s2",
+      "20ng/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      82.67297584326799,
+      82.67565795955161,
+      82.62985433794789
+     ],
+     "mean": 82.65949604692251,
+     "sd": 0.025705478407165715
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/textgcn/s1",
+      "20ng/textgcn/s2",
+      "20ng/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      80.63883059387358,
+      80.65857934028291,
+      80.58900426966427
+     ],
+     "mean": 80.62880473460693,
+     "sd": 0.035854720796895154
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/textgcn/s1",
+      "dbpedia_lt/textgcn/s2",
+      "dbpedia_lt/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean": 0.0,
+     "sd": 0.0
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/textgcn/s1",
+      "dbpedia_lt/textgcn/s2",
+      "dbpedia_lt/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean": 0.0,
+     "sd": 0.0
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/textgcn/s1",
+      "ohsumed_ml/textgcn/s2",
+      "ohsumed_ml/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      43.05521619586021,
+      39.95151598220596,
+      42.188368660017986
+     ],
+     "mean": 41.731700279361384,
+     "sd": 1.6014519229368078
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/textgcn/s1",
+      "ohsumed_ml/textgcn/s2",
+      "ohsumed_ml/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      45.18439114315015,
+      42.64437673249294,
+      44.9395587395561
+     ],
+     "mean": 44.25610887173306,
+     "sd": 1.401158839303051
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/textgcn/s1",
+      "rcv1/textgcn/s2",
+      "rcv1/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      2.3542114406258015,
+      2.228240309050538,
+      2.3052963547406655
+     ],
+     "mean": 2.295916034805668,
+     "sd": 0.06350727752903805
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/textgcn/s1",
+      "rcv1/textgcn/s2",
+      "rcv1/textgcn/s3"
+     ],
+     "key": "test",
+     "values": [
+      3.9589372147586612,
+      3.9508472883636827,
+      4.123281446212556
+     ],
+     "mean": 4.011021983111633,
+     "sd": 0.09730365881635507
+    }
+   ]
+  },
+  {
+   "name": "DADGNN",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/dadgnn/s1",
+      "20ng/dadgnn/s2",
+      "20ng/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      74.0427378902912,
+      75.16324395989297,
+      72.807889299849
+     ],
+     "mean": 74.00462371667773,
+     "sd": 1.1781398097511144
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/dadgnn/s1",
+      "20ng/dadgnn/s2",
+      "20ng/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      74.99478009978652,
+      75.882513120886,
+      73.54109359917665
+     ],
+     "mean": 74.80612893994972,
+     "sd": 1.1820546896151816
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/dadgnn/s1",
+      "dbpedia_lt/dadgnn/s2",
+      "dbpedia_lt/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      45.35598051051189,
+      50.7510169590403,
+      45.2870985425755
+     ],
+     "mean": 47.131365337375904,
+     "sd": 3.1348994526204508
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/dadgnn/s1",
+      "dbpedia_lt/dadgnn/s2",
+      "dbpedia_lt/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      51.14834345086932,
+      55.16905949915394,
+      50.02156181622232
+     ],
+     "mean": 52.11298825541519,
+     "sd": 2.7059356603861837
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/dadgnn/s1",
+      "ohsumed_ml/dadgnn/s2",
+      "ohsumed_ml/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      40.55933417708678,
+      39.60345199709745,
+      38.5442307524546
+     ],
+     "mean": 39.56900564221294,
+     "sd": 1.0079932373358003
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/dadgnn/s1",
+      "ohsumed_ml/dadgnn/s2",
+      "ohsumed_ml/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      42.02893474431543,
+      41.31730351012191,
+      41.59374589544637
+     ],
+     "mean": 41.64666138329457,
+     "sd": 0.3587544982444226
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/dadgnn/s1",
+      "rcv1/dadgnn/s2",
+      "rcv1/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      17.797107526428572,
+      17.627522536181615,
+      19.57533551620754
+     ],
+     "mean": 18.333321859605913,
+     "sd": 1.078952366704843
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/dadgnn/s1",
+      "rcv1/dadgnn/s2",
+      "rcv1/dadgnn/s3"
+     ],
+     "key": "test",
+     "values": [
+      21.2202168611218,
+      20.921052498174358,
+      23.15530115831751
+     ],
+     "mean": 21.765523505871226,
+     "sd": 1.2128422285869553
+    }
+   ]
+  },
+  {
+   "name": "TextING",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/texting/s1",
+      "20ng/texting/s2",
+      "20ng/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      75.67869432994289,
+      75.69228149106219,
+      75.43320984977507
+     ],
+     "mean": 75.60139522359337,
+     "sd": 0.1458111542771155
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/texting/s1",
+      "20ng/texting/s2",
+      "20ng/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      76.86877006694021,
+      77.26261893998732,
+      76.8758872264504
+     ],
+     "mean": 77.00242541112597,
+     "sd": 0.22536230349342243
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/texting/s1",
+      "dbpedia_lt/texting/s2",
+      "dbpedia_lt/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      12.028872387899336,
+      9.372413463558741,
+      9.587979619625754
+     ],
+     "mean": 10.329755157027945,
+     "sd": 1.4754208603288173
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/texting/s1",
+      "dbpedia_lt/texting/s2",
+      "dbpedia_lt/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      19.551704475635976,
+      16.851129776686896,
+      18.162853322988642
+     ],
+     "mean": 18.188562525103837,
+     "sd": 1.3504708987816167
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/texting/s1",
+      "ohsumed_ml/texting/s2",
+      "ohsumed_ml/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      46.42558221505898,
+      46.13482750768399,
+      45.87010826088126
+     ],
+     "mean": 46.143505994541414,
+     "sd": 0.2778386501965827
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/texting/s1",
+      "ohsumed_ml/texting/s2",
+      "ohsumed_ml/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      50.0094455380109,
+      49.78515676917997,
+      49.50572626801731
+     ],
+     "mean": 49.766776191736064,
+     "sd": 0.2523621603194447
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/texting/s1",
+      "rcv1/texting/s2",
+      "rcv1/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      12.072318022042257,
+      9.02051424831338,
+      9.697771058448344
+     ],
+     "mean": 10.263534442934661,
+     "sd": 1.602636179472906
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/texting/s1",
+      "rcv1/texting/s2",
+      "rcv1/texting/s3"
+     ],
+     "key": "test",
+     "values": [
+      14.68319771482337,
+      11.860973748649384,
+      12.105658404278682
+     ],
+     "mean": 12.883276622583812,
+     "sd": 1.5635711045205907
+    }
+   ]
+  },
+  {
+   "name": "CCG",
+   "cells": [
+    {
+     "dataset": "20ng",
+     "cut": 30,
+     "runs": [
+      "20ng/ccg/s1",
+      "20ng/ccg/s2",
+      "20ng/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      78.467400520212,
+      78.96462736486173,
+      78.80971040874029
+     ],
+     "mean": 78.747246097938,
+     "sd": 0.25443069066660406
+    },
+    {
+     "dataset": "20ng",
+     "cut": 50,
+     "runs": [
+      "20ng/ccg/s1",
+      "20ng/ccg/s2",
+      "20ng/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      80.77672585743676,
+      81.02355878099401,
+      80.42829475774941
+     ],
+     "mean": 80.74285979872673,
+     "sd": 0.2990735641807032
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 30,
+     "runs": [
+      "dbpedia_lt/ccg/s1",
+      "dbpedia_lt/ccg/s2",
+      "dbpedia_lt/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      93.17859401460079,
+      92.346617203387,
+      93.17798216774342
+     ],
+     "mean": 92.9010644619104,
+     "sd": 0.48016550839500577
+    },
+    {
+     "dataset": "dbpedia_lt",
+     "cut": 40,
+     "runs": [
+      "dbpedia_lt/ccg/s1",
+      "dbpedia_lt/ccg/s2",
+      "dbpedia_lt/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      92.7861248489526,
+      92.06741197230967,
+      92.90703442124088
+     ],
+     "mean": 92.58685708083438,
+     "sd": 0.4538966806944295
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 40,
+     "runs": [
+      "ohsumed_ml/ccg/s1",
+      "ohsumed_ml/ccg/s2",
+      "ohsumed_ml/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      61.52571479136601,
+      60.61800620612614,
+      60.61342339644864
+     ],
+     "mean": 60.919048131313595,
+     "sd": 0.5253937360213772
+    },
+    {
+     "dataset": "ohsumed_ml",
+     "cut": 50,
+     "runs": [
+      "ohsumed_ml/ccg/s1",
+      "ohsumed_ml/ccg/s2",
+      "ohsumed_ml/ccg/s3"
+     ],
+     "key": "test",
+     "values": [
+      63.23387544547271,
+      62.891703428092136,
+      62.54863535438398
+     ],
+     "mean": 62.891404742649605,
+     "sd": 0.34262014318858697
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 40,
+     "runs": [
+      "rcv1/ccg/s1",
+      "rcv1/ccg/s2",
+      "rcv1/ccg/s3"
+     ],
+     "key": "test_50k",
+     "values": [
+      48.58058031075658,
+      48.789360887829666,
+      46.44870543715975
+     ],
+     "mean": 47.939548878582,
+     "sd": 1.2953215652742527
+    },
+    {
+     "dataset": "rcv1",
+     "cut": 50,
+     "runs": [
+      "rcv1/ccg/s1",
+      "rcv1/ccg/s2",
+      "rcv1/ccg/s3"
+     ],
+     "key": "test_50k",
+     "values": [
+      51.24496072202069,
+      51.39274601419571,
+      49.381063813779164
+     ],
+     "mean": 50.672923516665186,
+     "sd": 1.1212208712387532
+    }
+   ]
+  }
+ ]
+}

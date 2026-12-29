@@ -1,0 +1,77 @@
+{
+  "dataset": "ohsumed_ml",
+  "method": "hgat",
+  "setting": "default",
+  "seed": 1,
+  "val": {
+    "map": 23.711877452221714,
+    "micro_f1": 42.330762639245926,
+    "macro_f1": 23.475141363671174,
+    "rare_f1@20": 0.0,
+    "rare_f1@30": 6.94017094017094,
+    "rare_f1@40": 4.6267806267806275,
+    "rare_f1@50": 9.543575153113155
+  },
+  "test": {
+    "map": 22.073940813746383,
+    "micro_f1": 39.919596572274926,
+    "macro_f1": 22.507514382292797,
+    "rare_f1@20": 0.0,
+    "rare_f1@30": 9.281092810928108,
+    "rare_f1@40": 7.010440474775119,
+    "rare_f1@50": 10.84663910053614
+  },
+  "best_epoch": 250,
+  "epochs_run": 300,
+  "train_seconds": 262.5,
+  "sizes": {
+    "train": 5639,
+    "validation": 647,
+    "test": 7643
+  },
+  "num_labels": 23,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "epoch with the best validation accuracy (multi-label: exact-match ratio of arg-max-forced + p >= 0.5 decisions), strict improvement, over a fixed 300 epochs; test reported at that epoch",
+    "hgat_dataset": "ccg_multi",
+    "types": "text,topic",
+    "lr": 0.05,
+    "dropout": 0.5,
+    "weight_decay": 0,
+    "hidden": 512,
+    "epochs": 300,
+    "seed": 1,
+    "output": "sigmoid",
+    "loss": "official margin loss (m+ 0.9, m- 0.1, lambda 0.25)",
+    "best_epoch": 250,
+    "best_val_macro_f1": 23.4751,
+    "evaluations": 300,
+    "train_seconds": 262.5,
+    "epochs_run": 300,
+    "official_rule_epoch": 10,
+    "official_rule_val_acc": 14.374034003091191
+  },
+  "official": {
+    "paper": "Yang et al., HGAT: Heterogeneous Graph Attention Networks for Semi-supervised Short Text Classification, ACM TOIS 2021",
+    "repo": "https://github.com/BUPT-GAMMA/HGAT",
+    "commit": "292ce1a8ec85e8c71258368767f98d98c4f94849",
+    "files": [
+      "build_data.py",
+      "build_features.py",
+      "build_network.py",
+      "tagMe.py",
+      "utils.py",
+      "data/stopwords_en.txt",
+      "model/code/__init__.py",
+      "model/code/layers.py",
+      "model/code/models.py",
+      "model/code/print_log.py",
+      "model/code/train.py",
+      "model/code/utils.py",
+      "model/code/utils_inductive.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "HGAT (no entity nodes)"
+}

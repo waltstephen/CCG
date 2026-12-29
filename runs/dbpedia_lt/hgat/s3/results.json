@@ -1,0 +1,77 @@
+{
+  "dataset": "dbpedia_lt",
+  "method": "hgat",
+  "setting": "default",
+  "seed": 3,
+  "val": {
+    "map": 79.73126364502662,
+    "micro_f1": 85.05246342083288,
+    "macro_f1": 62.04558243322374,
+    "rare_f1@20": 26.234761407175196,
+    "rare_f1@30": 33.9810347480802,
+    "rare_f1@40": 40.59002182391312,
+    "rare_f1@50": 43.407200984154045
+  },
+  "test": {
+    "map": 79.62454102914576,
+    "micro_f1": 85.72296711578734,
+    "macro_f1": 62.40923650348481,
+    "rare_f1@20": 23.657631166092756,
+    "rare_f1@30": 32.137020010285134,
+    "rare_f1@40": 39.08755661757346,
+    "rare_f1@50": 42.93117183654763
+  },
+  "best_epoch": 116,
+  "epochs_run": 300,
+  "train_seconds": 1047.2,
+  "sizes": {
+    "train": 23575,
+    "validation": 5000,
+    "test": 60794
+  },
+  "num_labels": 298,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "epoch with the best validation accuracy (multi-label: exact-match ratio of arg-max-forced + p >= 0.5 decisions), strict improvement, over a fixed 300 epochs; test reported at that epoch",
+    "hgat_dataset": "ccg_multi",
+    "types": "text,topic",
+    "lr": 0.05,
+    "dropout": 0.5,
+    "weight_decay": 0,
+    "hidden": 512,
+    "epochs": 300,
+    "seed": 3,
+    "output": "sigmoid",
+    "loss": "official margin loss (m+ 0.9, m- 0.1, lambda 0.25)",
+    "best_epoch": 116,
+    "best_val_macro_f1": 62.0456,
+    "evaluations": 300,
+    "train_seconds": 1047.2,
+    "epochs_run": 300,
+    "official_rule_epoch": 93,
+    "official_rule_val_acc": 60.64000000000001
+  },
+  "official": {
+    "paper": "Yang et al., HGAT: Heterogeneous Graph Attention Networks for Semi-supervised Short Text Classification, ACM TOIS 2021",
+    "repo": "https://github.com/BUPT-GAMMA/HGAT",
+    "commit": "292ce1a8ec85e8c71258368767f98d98c4f94849",
+    "files": [
+      "build_data.py",
+      "build_features.py",
+      "build_network.py",
+      "tagMe.py",
+      "utils.py",
+      "data/stopwords_en.txt",
+      "model/code/__init__.py",
+      "model/code/layers.py",
+      "model/code/models.py",
+      "model/code/print_log.py",
+      "model/code/train.py",
+      "model/code/utils.py",
+      "model/code/utils_inductive.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "HGAT (no entity nodes)"
+}

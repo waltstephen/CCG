@@ -1,0 +1,74 @@
+{
+  "dataset": "dbpedia_lt",
+  "method": "hypergat",
+  "setting": "default",
+  "seed": 3,
+  "val": {
+    "map": 85.75377724415867,
+    "micro_f1": 90.21750126454224,
+    "macro_f1": 71.92234000886262,
+    "rare_f1@20": 27.0196230972093,
+    "rare_f1@30": 40.73105199714755,
+    "rare_f1@40": 49.06359264985633,
+    "rare_f1@50": 54.85072511210846
+  },
+  "test": {
+    "map": 85.7601050864433,
+    "micro_f1": 90.34226872889481,
+    "macro_f1": 72.75741371779203,
+    "rare_f1@20": 30.574617454077824,
+    "rare_f1@30": 43.9316225881746,
+    "rare_f1@40": 51.32132854577929,
+    "rare_f1@50": 56.67068490663109
+  },
+  "best_epoch": 10,
+  "epochs_run": 10,
+  "train_seconds": 2020.5,
+  "sizes": {
+    "train": 23575,
+    "validation": 5000,
+    "test": 60794
+  },
+  "num_labels": 298,
+  "single_label": false,
+  "selection": {
+    "criterion": "validation macro-F1 (ties keep the earlier epoch)",
+    "official_selection": "none: run.py trains a fixed --epoch 10 epochs and prints validation (random 10% of train) and test accuracy after every epoch; no checkpoint selection, no early stopping",
+    "hyper_parameters": {
+      "batchSize": 8,
+      "hiddenSize": 100,
+      "initialFeatureSize": 300,
+      "epoch": 10,
+      "lr": 0.001,
+      "dropout": 0.3,
+      "lr_dc": 0.1,
+      "lr_dc_step": 3,
+      "l2": 1e-06,
+      "rand": 3,
+      "normalization": false,
+      "use_LDA": true
+    },
+    "loss": "sigmoid BCE, document weight = mean balanced class weight of its labels",
+    "test_subset": "",
+    "best_epoch": 10,
+    "best_val_macro_f1": 71.9223,
+    "evaluations": 10,
+    "train_seconds": 2020.5,
+    "epochs_run": 10
+  },
+  "official": {
+    "paper": "Ding et al., Be More with Less: Hypergraph Attention Networks for Inductive Text Classification, EMNLP 2020",
+    "repo": "https://github.com/kaize0409/HyperGAT_TextClassification",
+    "commit": "9af29b6837b95344bbc5a567e0673b41c616c88f",
+    "files": [
+      "generate_lda.py",
+      "layers.py",
+      "model.py",
+      "preprocess.py",
+      "run.py",
+      "utils.py"
+    ]
+  },
+  "test_subset": "",
+  "model": "HyperGAT"
+}
